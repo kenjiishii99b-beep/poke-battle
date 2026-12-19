@@ -1,15 +1,14 @@
 import base64
-import io
 import json
-import math
 import os
 import random
-import struct
-import wave
+import time
 import streamlit as st
 
 DATA_FILE = "pokemon_data.json"
 IMAGE_DIR = "images"
+SOUND_DIR = "sounds"
+BATTLE_DELAY_SEC = 1.0  # バトル開始音が鳴ってから結果が出るまでの待ち時間（秒）
 
 st.set_page_config(
     page_title="ポケモン種族値バトル",
@@ -175,42 +174,28 @@ def get_image_base64(poke_id: int) -> str | None:
 
 
 @st.cache_data
-def generate_8bit_wav(result: str) -> bytes:
-    """Python標準ライブラリだけで8bit風のWAV音声データを生成する"""
-    sample_rate = 22050
-    if result == "win":
-        notes = [523.25, 659.25, 783.99, 1046.50]  # ド・ミ・ソ・高いド
-        duration = 0.09
-    elif result == "lose":
-        notes = [392.00, 349.23, 311.13, 261.63]   # ソ・ファ・ミ♭・ド
-        duration = 0.12
-    else:
-        notes = [440.00, 440.00]                   # ラ・ラ
-        duration = 0.12
-
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        frames = bytearray()
-        for freq in notes:
-            n_samples = int(sample_rate * duration)
-            for i in range(n_samples):
-                t = i / sample_rate
-                val = 6000 if math.sin(2 * math.pi * freq * t) >= 0 else -6000
-                frames.extend(struct.pack("<h", val))
-        wf.writeframes(bytes(frames))
-    return buf.getvalue()
+def load_sound_base64(sound_name: str) -> tuple[str, str] | None:
+    """soundsフォルダから mp3 または wav を読み込んで (mime_type, base64) を返す"""
+    candidates = [
+        (os.path.join(SOUND_DIR, f"{sound_name}.mp3"), "audio/mpeg"),
+        (os.path.join(SOUND_DIR, f"{sound_name}.wav"), "audio/wav"),
+    ]
+    for path, mime in candidates:
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                return mime, base64.b64encode(f.read()).decode("utf-8")
+    return None
 
 
-def play_8bit_se(result: str, trigger_id: int):
-    """iframeを使わずにメイン画面のaudioタグで再生する"""
-    wav_bytes = generate_8bit_wav(result)
-    b64 = base64.b64encode(wav_bytes).decode("utf-8")
+def play_sound_se(sound_name: str, trigger_id: int):
+    """音声ファイル(mp3/wav)をaudioタグで再生する"""
+    sound_data = load_sound_base64(sound_name)
+    if not sound_data:
+        return
+    mime, b64 = sound_data
     st.markdown(
-        f'<audio autoplay style="display:none;" data-trigger="{trigger_id}">'
-        f'<source src="data:audio/wav;base64,{b64}" type="audio/wav">'
+        f'<audio autoplay style="display:none;" data-trigger="{sound_name}-{trigger_id}">'
+        f'<source src="data:{mime};base64,{b64}" type="{mime}">'
         f'</audio>',
         unsafe_allow_html=True,
     )
@@ -282,6 +267,8 @@ if "cpu_id" not in st.session_state:
     st.session_state.cpu_id = None
 if "battled" not in st.session_state:
     st.session_state.battled = False
+if "battling" not in st.session_state:
+    st.session_state.battling = False
 if "score" not in st.session_state:
     st.session_state.score = {"win": 0, "lose": 0, "draw": 0}
 if "pending_se" not in st.session_state:
@@ -296,10 +283,10 @@ with h_col1:
 with h_col2:
     se_enabled = st.toggle("🔊 SE", value=True)
 
-# --- 効果音の再生（バトル直後のみ1回再生） ---
+# --- 効果音の再生（バトル開始時・結果確定時にそれぞれ1回再生） ---
 if st.session_state.pending_se:
     if se_enabled:
-        play_8bit_se(st.session_state.pending_se, st.session_state.battle_count)
+        play_sound_se(st.session_state.pending_se, st.session_state.battle_count)
     st.session_state.pending_se = None
 
 # --- スコアバー（常に横並び） ---
@@ -318,8 +305,34 @@ my_poke = pokemon_db[st.session_state.my_id]
 cpu_poke = pokemon_db.get(st.session_state.cpu_id) if st.session_state.cpu_id else None
 
 my_html = build_card_html(my_poke, "👤 自分", reveal_all=True)
-cpu_html = build_card_html(cpu_poke, "🤖 相手", reveal_all=st.session_state.battled and cpu_poke is not None)
+cpu_html = build_card_html(
+    cpu_poke,
+    "🤖 相手",
+    reveal_all=st.session_state.battled and not st.session_state.battling and cpu_poke is not None,
+)
 st.markdown(f'<div class="battle-grid">{my_html}{cpu_html}</div>', unsafe_allow_html=True)
+
+# --- バトル中演出（開始音を鳴らしてから結果へ移行） ---
+if st.session_state.battling:
+    st.warning("⚔️ **バトル中…！**")
+    time.sleep(BATTLE_DELAY_SEC)
+
+    my_total = pokemon_db[st.session_state.my_id]["total_stats"]
+    st.session_state.cpu_id = pick_cpu_with_win_rate(my_total, all_ids, pokemon_db, win_rate=0.8)
+    st.session_state.battling = False
+    st.session_state.battled = True
+
+    cpu_total = pokemon_db[st.session_state.cpu_id]["total_stats"]
+    if my_total > cpu_total:
+        st.session_state.score["win"] += 1
+        st.session_state.pending_se = "win"
+    elif my_total < cpu_total:
+        st.session_state.score["lose"] += 1
+        st.session_state.pending_se = "lose"
+    else:
+        st.session_state.score["draw"] += 1
+        st.session_state.pending_se = "draw"
+    st.rerun()
 
 # --- 勝敗結果表示 ---
 if st.session_state.battled and cpu_poke:
@@ -333,21 +346,10 @@ if st.session_state.battled and cpu_poke:
 
 # --- バトルボタン ---
 if st.button("⚔️ バトル開始！（相手ランダム）", type="primary", use_container_width=True):
-    my_total = pokemon_db[st.session_state.my_id]["total_stats"]
-    st.session_state.cpu_id = pick_cpu_with_win_rate(my_total, all_ids, pokemon_db, win_rate=0.8)
-    st.session_state.battled = True
     st.session_state.battle_count += 1
-
-    cpu_total = pokemon_db[st.session_state.cpu_id]["total_stats"]
-    if my_total > cpu_total:
-        st.session_state.score["win"] += 1
-        st.session_state.pending_se = "win"
-    elif my_total < cpu_total:
-        st.session_state.score["lose"] += 1
-        st.session_state.pending_se = "lose"
-    else:
-        st.session_state.score["draw"] += 1
-        st.session_state.pending_se = "draw"
+    st.session_state.battling = True
+    st.session_state.battled = False
+    st.session_state.pending_se = "start"
     st.rerun()
 
 # --- 手持ち10匹の選択エリア（カラムのネストなし・小さなイラスト付き） ---
