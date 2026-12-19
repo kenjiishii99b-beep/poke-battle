@@ -302,4 +302,4 @@ with st.expander(f"🎮 手持ち10匹を変える（現在: {my_poke['name_ja']
             if idx >= len(st.session_state.hand_ids):
                 break
             pid = st.session_state.hand_ids[idx]
-            poke = pokemon_db[pid
+            poke = pokemon_db[pid]
