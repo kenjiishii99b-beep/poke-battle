@@ -3,6 +3,7 @@ import json
 import os
 import random
 import streamlit as st
+import streamlit.components.v1 as components
 
 DATA_FILE = "pokemon_data.json"
 IMAGE_DIR = "images"
@@ -170,6 +171,52 @@ def get_image_base64(poke_id: int) -> str | None:
         return base64.b64encode(f.read()).decode("utf-8")
 
 
+def play_8bit_se(result: str, trigger_id: int):
+    """Web Audio API で8bit風の効果音を鳴らす"""
+    if result == "win":
+        # ド・ミ・ソ・高いド（明るいファンファーレ）
+        notes = "[523.25, 659.25, 783.99, 1046.50]"
+        step = 0.09
+    elif result == "lose":
+        # ソ・ファ・ミ♭・ド（下降音）
+        notes = "[392.00, 349.23, 311.13, 261.63]"
+        step = 0.12
+    else:
+        # ラ・ラ（引き分け）
+        notes = "[440.00, 440.00]"
+        step = 0.12
+
+    components.html(
+        f"""
+        <!-- trigger:{trigger_id} -->
+        <script>
+        (function() {{
+            try {{
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const notes = {notes};
+                const step = {step};
+                notes.forEach((freq, i) => {{
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = "square";
+                    const start = ctx.currentTime + i * step;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.08, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + step + 0.04);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + step + 0.05);
+                }});
+            }} catch (e) {{}}
+        }})();
+        </script>
+        """,
+        height=0,
+    )
+
+
 def pick_cpu_with_win_rate(my_total: int, all_ids: list, pokemon_db: dict, win_rate: float = 0.8) -> str:
     weaker_ids = [pid for pid in all_ids if pokemon_db[pid]["total_stats"] < my_total]
     stronger_or_equal_ids = [pid for pid in all_ids if pokemon_db[pid]["total_stats"] >= my_total]
@@ -238,9 +285,23 @@ if "battled" not in st.session_state:
     st.session_state.battled = False
 if "score" not in st.session_state:
     st.session_state.score = {"win": 0, "lose": 0, "draw": 0}
+if "pending_se" not in st.session_state:
+    st.session_state.pending_se = None
+if "battle_count" not in st.session_state:
+    st.session_state.battle_count = 0
 
-# --- タイトル ---
-st.title("⚔️ ポケモン種族値バトル")
+# --- タイトル & 効果音トグル ---
+h_col1, h_col2 = st.columns([3, 1.2], vertical_alignment="center")
+with h_col1:
+    st.title("⚔️ ポケモン種族値バトル")
+with h_col2:
+    se_enabled = st.toggle("🔊 SE", value=True)
+
+# --- 効果音の再生（バトル直後のみ1回再生） ---
+if st.session_state.pending_se:
+    if se_enabled:
+        play_8bit_se(st.session_state.pending_se, st.session_state.battle_count)
+    st.session_state.pending_se = None
 
 # --- スコアバー（常に横並び） ---
 sc = st.session_state.score
@@ -276,14 +337,18 @@ if st.button("⚔️ バトル開始！（相手ランダム）", type="primary"
     my_total = pokemon_db[st.session_state.my_id]["total_stats"]
     st.session_state.cpu_id = pick_cpu_with_win_rate(my_total, all_ids, pokemon_db, win_rate=0.8)
     st.session_state.battled = True
+    st.session_state.battle_count += 1
 
     cpu_total = pokemon_db[st.session_state.cpu_id]["total_stats"]
     if my_total > cpu_total:
         st.session_state.score["win"] += 1
+        st.session_state.pending_se = "win"
     elif my_total < cpu_total:
         st.session_state.score["lose"] += 1
+        st.session_state.pending_se = "lose"
     else:
         st.session_state.score["draw"] += 1
+        st.session_state.pending_se = "draw"
     st.rerun()
 
 # --- 手持ち10匹の選択エリア（カラムのネストなし・小さなイラスト付き） ---
