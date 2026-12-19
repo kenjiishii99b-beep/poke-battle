@@ -1,9 +1,12 @@
 import base64
+import io
 import json
+import math
 import os
 import random
+import struct
+import wave
 import streamlit as st
-import streamlit.components.v1 as components
 
 DATA_FILE = "pokemon_data.json"
 IMAGE_DIR = "images"
@@ -171,49 +174,45 @@ def get_image_base64(poke_id: int) -> str | None:
         return base64.b64encode(f.read()).decode("utf-8")
 
 
-def play_8bit_se(result: str, trigger_id: int):
-    """Web Audio API で8bit風の効果音を鳴らす"""
+@st.cache_data
+def generate_8bit_wav(result: str) -> bytes:
+    """Python標準ライブラリだけで8bit風のWAV音声データを生成する"""
+    sample_rate = 22050
     if result == "win":
-        # ド・ミ・ソ・高いド（明るいファンファーレ）
-        notes = "[523.25, 659.25, 783.99, 1046.50]"
-        step = 0.09
+        notes = [523.25, 659.25, 783.99, 1046.50]  # ド・ミ・ソ・高いド
+        duration = 0.09
     elif result == "lose":
-        # ソ・ファ・ミ♭・ド（下降音）
-        notes = "[392.00, 349.23, 311.13, 261.63]"
-        step = 0.12
+        notes = [392.00, 349.23, 311.13, 261.63]   # ソ・ファ・ミ♭・ド
+        duration = 0.12
     else:
-        # ラ・ラ（引き分け）
-        notes = "[440.00, 440.00]"
-        step = 0.12
+        notes = [440.00, 440.00]                   # ラ・ラ
+        duration = 0.12
 
-    components.html(
-        f"""
-        <!-- trigger:{trigger_id} -->
-        <script>
-        (function() {{
-            try {{
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                const ctx = new AudioCtx();
-                const notes = {notes};
-                const step = {step};
-                notes.forEach((freq, i) => {{
-                    const osc = ctx.createOscillator();
-                    const gain = ctx.createGain();
-                    osc.type = "square";
-                    const start = ctx.currentTime + i * step;
-                    osc.frequency.setValueAtTime(freq, start);
-                    gain.gain.setValueAtTime(0.08, start);
-                    gain.gain.exponentialRampToValueAtTime(0.001, start + step + 0.04);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start(start);
-                    osc.stop(start + step + 0.05);
-                }});
-            }} catch (e) {{}}
-        }})();
-        </script>
-        """,
-        height=0,
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        frames = bytearray()
+        for freq in notes:
+            n_samples = int(sample_rate * duration)
+            for i in range(n_samples):
+                t = i / sample_rate
+                val = 6000 if math.sin(2 * math.pi * freq * t) >= 0 else -6000
+                frames.extend(struct.pack("<h", val))
+        wf.writeframes(bytes(frames))
+    return buf.getvalue()
+
+
+def play_8bit_se(result: str, trigger_id: int):
+    """iframeを使わずにメイン画面のaudioタグで再生する"""
+    wav_bytes = generate_8bit_wav(result)
+    b64 = base64.b64encode(wav_bytes).decode("utf-8")
+    st.markdown(
+        f'<audio autoplay style="display:none;" data-trigger="{trigger_id}">'
+        f'<source src="data:audio/wav;base64,{b64}" type="audio/wav">'
+        f'</audio>',
+        unsafe_allow_html=True,
     )
 
 
