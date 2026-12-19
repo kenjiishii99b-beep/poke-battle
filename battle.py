@@ -17,7 +17,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# スマホで1画面に収めやすくするCSS
+# スマホで1画面に収めやすくするCSS ＋ 勝敗演出CSS
 st.markdown(
     """
     <style>
@@ -32,6 +32,13 @@ st.markdown(
         font-size: 1.35rem !important;
         margin-bottom: 0.25rem !important;
         padding-top: 0 !important;
+    }
+    /* st.audio プレイヤーを非表示にする */
+    div[data-testid="stAudio"] {
+        display: none !important;
+        height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
     }
     /* スコアバー（常に横並び） */
     .score-bar {
@@ -63,16 +70,36 @@ st.markdown(
         display: flex;
         gap: 8px;
         margin-top: 8px;
-        margin-bottom: 8px;
+        margin-bottom: 10px;
     }
     .poke-card {
         flex: 1;
         min-width: 0;
         background: #ffffff;
-        border: 1px solid #dfe3e8;
+        border: 2px solid #dfe3e8;
         border-radius: 12px;
         padding: 8px 6px;
         text-align: center;
+        position: relative;
+        transition: all 0.2s ease;
+    }
+    .poke-card.winner {
+        border: 3px solid #f59e0b;
+        background: #fffbeb;
+        box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+    }
+    .poke-card.loser {
+        opacity: 0.72;
+    }
+    .win-crown {
+        display: inline-block;
+        background: #f59e0b;
+        color: #fff;
+        font-size: 0.7rem;
+        font-weight: 900;
+        padding: 1px 8px;
+        border-radius: 999px;
+        margin-bottom: 3px;
     }
     .poke-role {
         font-size: 0.7rem;
@@ -89,16 +116,16 @@ st.markdown(
     }
     .poke-img {
         width: 100%;
-        max-width: 125px;
-        height: 125px;
+        max-width: 120px;
+        height: 120px;
         object-fit: contain;
         margin: 4px auto;
         display: block;
     }
     .poke-mystery {
         width: 100%;
-        max-width: 125px;
-        height: 125px;
+        max-width: 120px;
+        height: 120px;
         margin: 4px auto;
         display: flex;
         align-items: center;
@@ -132,6 +159,43 @@ st.markdown(
         font-weight: bold;
         color: #111;
     }
+    /* 勝敗結果バナー（大きく目立つデザイン） */
+    @keyframes popIn {
+        0% { transform: scale(0.85); opacity: 0; }
+        70% { transform: scale(1.03); opacity: 1; }
+        100% { transform: scale(1); opacity: 1; }
+    }
+    .result-banner {
+        border-radius: 14px;
+        padding: 12px 10px;
+        text-align: center;
+        color: #ffffff;
+        margin-bottom: 10px;
+        animation: popIn 0.3s ease-out;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    }
+    .result-win {
+        background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+    }
+    .result-lose {
+        background: linear-gradient(135deg, #475569 0%, #1e293b 100%);
+    }
+    .result-draw {
+        background: linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%);
+    }
+    .result-title {
+        font-size: 1.55rem;
+        font-weight: 900;
+        letter-spacing: 0.05em;
+        line-height: 1.2;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+    .result-sub {
+        font-size: 0.9rem;
+        font-weight: bold;
+        margin-top: 4px;
+        opacity: 0.95;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -156,7 +220,6 @@ def load_local_data():
 
 
 def get_image_path(poke_id: int) -> str | None:
-    """Windows(\)とLinux(/)の両方で画像パスを解決する"""
     path = os.path.join(IMAGE_DIR, f"{poke_id}.png")
     if os.path.exists(path):
         return path
@@ -165,7 +228,6 @@ def get_image_path(poke_id: int) -> str | None:
 
 @st.cache_data
 def get_image_base64(poke_id: int) -> str | None:
-    """HTMLカードに埋め込むためのBase64画像を返す"""
     path = get_image_path(poke_id)
     if not path:
         return None
@@ -174,8 +236,8 @@ def get_image_base64(poke_id: int) -> str | None:
 
 
 @st.cache_data
-def load_sound_base64(sound_name: str) -> tuple[str, str] | None:
-    """soundsフォルダから mp3 または wav を読み込んで (mime_type, base64) を返す"""
+def load_sound_bytes(sound_name: str) -> tuple[str, bytes] | None:
+    """soundsフォルダから mp3 または wav を読み込んで (mime_type, bytes) を返す"""
     candidates = [
         (os.path.join(SOUND_DIR, f"{sound_name}.mp3"), "audio/mpeg"),
         (os.path.join(SOUND_DIR, f"{sound_name}.wav"), "audio/wav"),
@@ -183,22 +245,24 @@ def load_sound_base64(sound_name: str) -> tuple[str, str] | None:
     for path, mime in candidates:
         if os.path.exists(path):
             with open(path, "rb") as f:
-                return mime, base64.b64encode(f.read()).decode("utf-8")
+                return mime, f.read()
     return None
 
 
-def play_sound_se(sound_name: str, trigger_id: int):
-    """音声ファイル(mp3/wav)をaudioタグで再生する"""
-    sound_data = load_sound_base64(sound_name)
+def play_sound_se(sound_name: str, se_seq: int):
+    """連続再生でも確実に鳴るように毎回新しい枠で st.audio(autoplay=True) を出力する"""
+    sound_data = load_sound_bytes(sound_name)
     if not sound_data:
         return
-    mime, b64 = sound_data
-    st.markdown(
-        f'<audio autoplay style="display:none;" data-trigger="{sound_name}-{trigger_id}">'
-        f'<source src="data:{mime};base64,{b64}" type="{mime}">'
-        f'</audio>',
-        unsafe_allow_html=True,
-    )
+    mime, raw_bytes = sound_data
+    # 偶数・奇数でコンテナ構造を切り替え、ブラウザに新規要素として再マウントさせる
+    slot = st.empty()
+    with slot.container():
+        if se_seq % 2 == 0:
+            st.audio(raw_bytes, format=mime, autoplay=True)
+        else:
+            with st.container():
+                st.audio(raw_bytes, format=mime, autoplay=True)
 
 
 def pick_cpu_with_win_rate(my_total: int, all_ids: list, pokemon_db: dict, win_rate: float = 0.8) -> str:
@@ -211,10 +275,18 @@ def pick_cpu_with_win_rate(my_total: int, all_ids: list, pokemon_db: dict, win_r
     return random.choice(all_ids)
 
 
-def build_card_html(pokemon: dict | None, title: str, reveal_all: bool) -> str:
+def build_card_html(pokemon: dict | None, title: str, reveal_all: bool, status: str = "") -> str:
+    card_cls = "poke-card"
+    crown_html = ""
+    if status == "win":
+        card_cls += " winner"
+        crown_html = '<div class="win-crown">👑 WIN</div>'
+    elif status == "lose":
+        card_cls += " loser"
+
     if not reveal_all or not pokemon:
         return (
-            '<div class="poke-card">'
+            f'<div class="{card_cls}">'
             f'<div class="poke-role">{title} ｜ No.????</div>'
             '<div class="poke-name">？？？</div>'
             '<div><span class="poke-badge" style="background:#999;">？？？</span></div>'
@@ -237,7 +309,8 @@ def build_card_html(pokemon: dict | None, title: str, reveal_all: bool) -> str:
         img_html = '<div class="poke-mystery" style="font-size:0.8rem;">画像なし</div>'
 
     return (
-        '<div class="poke-card">'
+        f'<div class="{card_cls}">'
+        f'{crown_html}'
         f'<div class="poke-role">{title} ｜ No.{pokemon["id"]:04d}</div>'
         f'<div class="poke-name">{pokemon["name_ja"]}</div>'
         f'<div>{badges}</div>'
@@ -273,8 +346,8 @@ if "score" not in st.session_state:
     st.session_state.score = {"win": 0, "lose": 0, "draw": 0}
 if "pending_se" not in st.session_state:
     st.session_state.pending_se = None
-if "battle_count" not in st.session_state:
-    st.session_state.battle_count = 0
+if "se_seq" not in st.session_state:
+    st.session_state.se_seq = 0
 
 # --- タイトル & 効果音トグル ---
 h_col1, h_col2 = st.columns([3, 1.2], vertical_alignment="center")
@@ -286,7 +359,8 @@ with h_col2:
 # --- 効果音の再生（バトル開始時・結果確定時にそれぞれ1回再生） ---
 if st.session_state.pending_se:
     if se_enabled:
-        play_sound_se(st.session_state.pending_se, st.session_state.battle_count)
+        st.session_state.se_seq += 1
+        play_sound_se(st.session_state.pending_se, st.session_state.se_seq)
     st.session_state.pending_se = None
 
 # --- スコアバー（常に横並び） ---
@@ -300,16 +374,22 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- 対戦カード（常に横並び・1画面に収まる） ---
+# --- 対戦カード（常に横並び・勝者ハイライト付き） ---
 my_poke = pokemon_db[st.session_state.my_id]
 cpu_poke = pokemon_db.get(st.session_state.cpu_id) if st.session_state.cpu_id else None
+show_result = st.session_state.battled and not st.session_state.battling and cpu_poke is not None
 
-my_html = build_card_html(my_poke, "👤 自分", reveal_all=True)
-cpu_html = build_card_html(
-    cpu_poke,
-    "🤖 相手",
-    reveal_all=st.session_state.battled and not st.session_state.battling and cpu_poke is not None,
-)
+my_status = ""
+cpu_status = ""
+if show_result:
+    diff = my_poke["total_stats"] - cpu_poke["total_stats"]
+    if diff > 0:
+        my_status, cpu_status = "win", "lose"
+    elif diff < 0:
+        my_status, cpu_status = "lose", "win"
+
+my_html = build_card_html(my_poke, "👤 自分", reveal_all=True, status=my_status)
+cpu_html = build_card_html(cpu_poke, "🤖 相手", reveal_all=show_result, status=cpu_status)
 st.markdown(f'<div class="battle-grid">{my_html}{cpu_html}</div>', unsafe_allow_html=True)
 
 # --- バトル中演出（開始音を鳴らしてから結果へ移行） ---
@@ -334,19 +414,36 @@ if st.session_state.battling:
         st.session_state.pending_se = "draw"
     st.rerun()
 
-# --- 勝敗結果表示 ---
-if st.session_state.battled and cpu_poke:
+# --- 勝敗結果表示（目立つ大型バナー） ---
+if show_result:
     diff = my_poke["total_stats"] - cpu_poke["total_stats"]
     if diff > 0:
-        st.success(f"🎉 **勝ち！**（{my_poke['total_stats']} vs {cpu_poke['total_stats']} ｜ 差: **+{diff}**）")
+        st.markdown(
+            f'<div class="result-banner result-win">'
+            f'<div class="result-title">🎉 WIN!! 勝ち！</div>'
+            f'<div class="result-sub">{my_poke["total_stats"]} vs {cpu_poke["total_stats"]} ｜ 差 +{diff}</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
     elif diff < 0:
-        st.error(f"💦 **負け…**（{my_poke['total_stats']} vs {cpu_poke['total_stats']} ｜ 差: **{diff}**）")
+        st.markdown(
+            f'<div class="result-banner result-lose">'
+            f'<div class="result-title">💥 LOSE… 負け</div>'
+            f'<div class="result-sub">{my_poke["total_stats"]} vs {cpu_poke["total_stats"]} ｜ 差 {diff}</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
     else:
-        st.info(f"🤝 **引き分け！**（お互い **{my_poke['total_stats']}** ｜ 差: **0**）")
+        st.markdown(
+            f'<div class="result-banner result-draw">'
+            f'<div class="result-title">🤝 DRAW! 引き分け</div>'
+            f'<div class="result-sub">お互い {my_poke["total_stats"]} ｜ 差 0</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
 
 # --- バトルボタン ---
 if st.button("⚔️ バトル開始！（相手ランダム）", type="primary", use_container_width=True):
-    st.session_state.battle_count += 1
     st.session_state.battling = True
     st.session_state.battled = False
     st.session_state.pending_se = "start"
