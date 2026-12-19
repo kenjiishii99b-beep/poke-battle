@@ -182,18 +182,18 @@ def pick_cpu_with_win_rate(my_total: int, all_ids: list, pokemon_db: dict, win_r
 
 def build_card_html(pokemon: dict | None, title: str, reveal_all: bool) -> str:
     if not reveal_all or not pokemon:
-        return f"""
-        <div class="poke-card">
-            <div class="poke-role">{title} ｜ No.????</div>
-            <div class="poke-name">？？？</div>
-            <div><span class="poke-badge" style="background:#999;">？？？</span></div>
-            <div class="poke-mystery">？</div>
-            <div class="poke-stat-box">
-                <div class="poke-stat-label">合計種族値</div>
-                <div class="poke-stat-val">？？？</div>
-            </div>
-        </div>
-        """
+        return (
+            '<div class="poke-card">'
+            f'<div class="poke-role">{title} ｜ No.????</div>'
+            '<div class="poke-name">？？？</div>'
+            '<div><span class="poke-badge" style="background:#999;">？？？</span></div>'
+            '<div class="poke-mystery">？</div>'
+            '<div class="poke-stat-box">'
+            '<div class="poke-stat-label">合計種族値</div>'
+            '<div class="poke-stat-val">？？？</div>'
+            '</div>'
+            '</div>'
+        )
 
     badges = "".join(
         f'<span class="poke-badge" style="background:{color};">{label}</span>'
@@ -205,18 +205,18 @@ def build_card_html(pokemon: dict | None, title: str, reveal_all: bool) -> str:
     else:
         img_html = '<div class="poke-mystery" style="font-size:0.8rem;">画像なし</div>'
 
-    return f"""
-    <div class="poke-card">
-        <div class="poke-role">{title} ｜ No.{pokemon['id']:04d}</div>
-        <div class="poke-name">{pokemon['name_ja']}</div>
-        <div>{badges}</div>
-        {img_html}
-        <div class="poke-stat-box">
-            <div class="poke-stat-label">合計種族値</div>
-            <div class="poke-stat-val">{pokemon['total_stats']}</div>
-        </div>
-    </div>
-    """
+    return (
+        '<div class="poke-card">'
+        f'<div class="poke-role">{title} ｜ No.{pokemon["id"]:04d}</div>'
+        f'<div class="poke-name">{pokemon["name_ja"]}</div>'
+        f'<div>{badges}</div>'
+        f'{img_html}'
+        '<div class="poke-stat-box">'
+        '<div class="poke-stat-label">合計種族値</div>'
+        f'<div class="poke-stat-val">{pokemon["total_stats"]}</div>'
+        '</div>'
+        '</div>'
+    )
 
 
 # --- ローカルデータ読み込み ---
@@ -245,13 +245,11 @@ st.title("⚔️ ポケモン種族値バトル")
 # --- スコアバー（常に横並び） ---
 sc = st.session_state.score
 st.markdown(
-    f"""
-    <div class="score-bar">
-        <div class="score-box"><div class="score-label">勝ち</div><div class="score-val">{sc['win']}</div></div>
-        <div class="score-box"><div class="score-label">負け</div><div class="score-val">{sc['lose']}</div></div>
-        <div class="score-box"><div class="score-label">引き分け</div><div class="score-val">{sc['draw']}</div></div>
-    </div>
-    """,
+    f'<div class="score-bar">'
+    f'<div class="score-box"><div class="score-label">勝ち</div><div class="score-val">{sc["win"]}</div></div>'
+    f'<div class="score-box"><div class="score-label">負け</div><div class="score-val">{sc["lose"]}</div></div>'
+    f'<div class="score-box"><div class="score-label">引き分け</div><div class="score-val">{sc["draw"]}</div></div>'
+    f'</div>',
     unsafe_allow_html=True,
 )
 
