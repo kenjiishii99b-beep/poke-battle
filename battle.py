@@ -55,7 +55,7 @@ st.markdown(
         color: #111;
         line-height: 1.2;
     }
-    /* 対戦エリア（スマホでも絶対に横並び） */
+    /* 対戦エリア（スマホでも常に横並び） */
     .battle-grid {
         display: flex;
         gap: 8px;
@@ -153,7 +153,7 @@ def load_local_data():
 
 
 def get_image_path(poke_id: int) -> str | None:
-    """Windows(\)とLinux(/)の両方で確実に画像パスを解決する"""
+    """Windows(\)とLinux(/)の両方で画像パスを解決する"""
     path = os.path.join(IMAGE_DIR, f"{poke_id}.png")
     if os.path.exists(path):
         return path
@@ -286,7 +286,7 @@ if st.button("⚔️ バトル開始！（相手ランダム）", type="primary"
         st.session_state.score["draw"] += 1
     st.rerun()
 
-# --- 手持ち10匹の選択エリア（デフォルト閉じ・1画面をすっきり維持） ---
+# --- 手持ち10匹の選択エリア（デフォルト閉じ・開くと小さなイラスト付き） ---
 with st.expander(f"🎮 手持ち10匹を変える（現在: {my_poke['name_ja']}）", expanded=False):
     if st.button("🔄 10匹を引き直す", use_container_width=True):
         st.session_state.hand_ids = random.sample(all_ids, min(10, len(all_ids)))
@@ -302,23 +302,4 @@ with st.expander(f"🎮 手持ち10匹を変える（現在: {my_poke['name_ja']
             if idx >= len(st.session_state.hand_ids):
                 break
             pid = st.session_state.hand_ids[idx]
-            poke = pokemon_db[pid]
-            is_selected = (pid == st.session_state.my_id)
-            with cols[j]:
-                btn_label = f"✅ {poke['name_ja']}" if is_selected else poke["name_ja"]
-                btn_type = "primary" if is_selected else "secondary"
-                if st.button(btn_label, key=f"pick_{pid}_{idx}", type=btn_type, use_container_width=True):
-                    st.session_state.my_id = pid
-                    st.session_state.cpu_id = None
-                    st.session_state.battled = False
-                    st.rerun()
-
-# --- 種族値の詳細 & リセット ---
-with st.expander("📊 詳しい種族値・リセット"):
-    for stat_key, stat_label in STAT_LABELS.items():
-        val = my_poke["stats"].get(stat_key, 0)
-        st.caption(f"自分 **{stat_label}**: {val}")
-        st.progress(min(val / 255, 1.0))
-    if st.button("戦績をリセット", use_container_width=True):
-        st.session_state.score = {"win": 0, "lose": 0, "draw": 0}
-        st.rerun()
+            poke = pokemon_db[pid
