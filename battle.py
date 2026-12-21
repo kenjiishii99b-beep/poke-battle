@@ -8,7 +8,7 @@ import streamlit as st
 DATA_FILE = "pokemon_data.json"
 IMAGE_DIR = "images"
 SOUND_DIR = "sounds"
-BATTLE_DELAY_SEC = 1.0  # バトル開始音が鳴ってから結果が出るまでの待ち時間（秒）
+BATTLE_DELAY_SEC = 3.0  # バトル開始音が鳴ってから結果が出るまでの待ち時間（秒）
 
 st.set_page_config(
     page_title="ポケモン種族値バトル",
