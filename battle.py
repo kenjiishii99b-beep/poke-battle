@@ -8,7 +8,7 @@ import streamlit as st
 DATA_FILE = "pokemon_data.json"
 IMAGE_DIR = "images"
 SOUND_DIR = "sounds"
-BATTLE_DELAY_SEC = 1.0  # バトル開始音が鳴ってから結果が出るまでの待ち時間（秒）
+BATTLE_DELAY_SEC = 3.0  # バトル開始音が鳴ってから結果が出るまでの待ち時間（秒）
 
 st.set_page_config(
     page_title="ポケモン種族値バトル",
@@ -33,7 +33,7 @@ st.markdown(
         margin-bottom: 0.25rem !important;
         padding-top: 0 !important;
     }
-    /* st.audio プレイヤーを非表示にする */
+    /* st.audio プレイヤーを非表示にする（念のため残す） */
     div[data-testid="stAudio"] {
         display: none !important;
         height: 0 !important;
@@ -250,18 +250,20 @@ def load_sound_bytes(sound_name: str) -> tuple[str, bytes] | None:
 
 
 def play_sound_se(sound_name: str, se_seq: int):
-    """連続再生でも確実に鳴るように毎回新しい枠で st.audio(autoplay=True) を出力する"""
+    """同じ結果が連続しても毎回別ソースとして認識させ、頭から再生する"""
     sound_data = load_sound_bytes(sound_name)
     if not sound_data:
         return
     mime, raw_bytes = sound_data
-    slot = st.empty()
-    with slot.container():
-        if se_seq % 2 == 0:
-            st.audio(raw_bytes, format=mime, autoplay=True)
-        else:
-            with st.container():
-                st.audio(raw_bytes, format=mime, autoplay=True)
+    b64 = base64.b64encode(raw_bytes).decode("utf-8")
+    html = (
+        f'<div data-se-seq="{se_seq}" style="display:none;">'
+        f'<audio id="se-{se_seq}" autoplay preload="auto">'
+        f'<source src="data:{mime};base64,{b64}#t=0.{se_seq}" type="{mime}">'
+        f'</audio>'
+        f'</div>'
+    )
+    st.markdown(html, unsafe_allow_html=True)
 
 
 def pick_cpu_with_win_rate(
@@ -405,7 +407,7 @@ my_html = build_card_html(my_poke, "👤 自分", reveal_all=True, status=my_sta
 cpu_html = build_card_html(cpu_poke, "🤖 相手", reveal_all=show_result, status=cpu_status)
 st.markdown(f'<div class="battle-grid">{my_html}{cpu_html}</div>', unsafe_allow_html=True)
 
-# --- バトル中演出（開始音を鳴らしてから結果へ移行） ---
+# --- バトル中演出（開始音を3秒鳴らしてから結果へ移行） ---
 if st.session_state.battling:
     st.warning("⚔️ **バトル中…！**")
     time.sleep(BATTLE_DELAY_SEC)
