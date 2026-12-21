@@ -398,7 +398,7 @@ if st.session_state.battling:
     time.sleep(BATTLE_DELAY_SEC)
 
     my_total = pokemon_db[st.session_state.my_id]["total_stats"]
-    st.session_state.cpu_id = pick_cpu_with_win_rate(my_total, all_ids, pokemon_db, win_rate=0.8)
+    st.session_state.cpu_id = pick_cpu_with_win_rate(my_total, all_ids, pokemon_db, win_rate=0.65)
     st.session_state.battling = False
     st.session_state.battled = True
 
