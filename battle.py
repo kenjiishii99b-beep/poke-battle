@@ -8,7 +8,7 @@ import streamlit as st
 DATA_FILE = "pokemon_data.json"
 IMAGE_DIR = "images"
 SOUND_DIR = "sounds"
-BATTLE_DELAY_SEC = 3.0  # バトル開始音が鳴ってから結果が出るまでの待ち時間（秒）
+BATTLE_DELAY_SEC = 1.0  # バトル開始音が鳴ってから結果が出るまでの待ち時間（秒）
 
 st.set_page_config(
     page_title="ポケモン種族値バトル",
@@ -255,7 +255,6 @@ def play_sound_se(sound_name: str, se_seq: int):
     if not sound_data:
         return
     mime, raw_bytes = sound_data
-    # 偶数・奇数でコンテナ構造を切り替え、ブラウザに新規要素として再マウントさせる
     slot = st.empty()
     with slot.container():
         if se_seq % 2 == 0:
@@ -265,13 +264,27 @@ def play_sound_se(sound_name: str, se_seq: int):
                 st.audio(raw_bytes, format=mime, autoplay=True)
 
 
-def pick_cpu_with_win_rate(my_total: int, all_ids: list, pokemon_db: dict, win_rate: float = 0.8) -> str:
+def pick_cpu_with_win_rate(
+    my_total: int,
+    all_ids: list,
+    pokemon_db: dict,
+    win_rate: float = 0.6,
+    draw_rate: float = 0.2,
+) -> str:
     weaker_ids = [pid for pid in all_ids if pokemon_db[pid]["total_stats"] < my_total]
-    stronger_or_equal_ids = [pid for pid in all_ids if pokemon_db[pid]["total_stats"] >= my_total]
-    if random.random() < win_rate and weaker_ids:
+    same_ids = [pid for pid in all_ids if pokemon_db[pid]["total_stats"] == my_total]
+    stronger_ids = [pid for pid in all_ids if pokemon_db[pid]["total_stats"] > my_total]
+
+    r = random.random()
+    # 引き分け（20%＝5回に1回）
+    if r < draw_rate and same_ids:
+        return random.choice(same_ids)
+    # 勝ち（60%）
+    if r < draw_rate + win_rate and weaker_ids:
         return random.choice(weaker_ids)
-    if stronger_or_equal_ids:
-        return random.choice(stronger_or_equal_ids)
+    # 負け（残り20%）
+    if stronger_ids:
+        return random.choice(stronger_ids)
     return random.choice(all_ids)
 
 
@@ -398,7 +411,9 @@ if st.session_state.battling:
     time.sleep(BATTLE_DELAY_SEC)
 
     my_total = pokemon_db[st.session_state.my_id]["total_stats"]
-    st.session_state.cpu_id = pick_cpu_with_win_rate(my_total, all_ids, pokemon_db, win_rate=0.55)
+    st.session_state.cpu_id = pick_cpu_with_win_rate(
+        my_total, all_ids, pokemon_db, win_rate=0.6, draw_rate=0.2
+    )
     st.session_state.battling = False
     st.session_state.battled = True
 
