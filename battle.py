@@ -4,6 +4,7 @@ import os
 import random
 import time
 import streamlit as st
+import streamlit.components.v1 as components
 
 DATA_FILE = "pokemon_data.json"
 IMAGE_DIR = "images"
@@ -236,8 +237,8 @@ def get_image_base64(poke_id: int) -> str | None:
 
 
 @st.cache_data
-def load_sound_bytes(sound_name: str) -> tuple[str, bytes] | None:
-    """soundsフォルダから mp3 または wav を読み込んで (mime_type, bytes) を返す"""
+def load_sound_data_uri(sound_name: str) -> str | None:
+    """soundsフォルダから mp3 または wav を読み込み Data URI を返す"""
     candidates = [
         (os.path.join(SOUND_DIR, f"{sound_name}.mp3"), "audio/mpeg"),
         (os.path.join(SOUND_DIR, f"{sound_name}.wav"), "audio/wav"),
@@ -245,25 +246,43 @@ def load_sound_bytes(sound_name: str) -> tuple[str, bytes] | None:
     for path, mime in candidates:
         if os.path.exists(path):
             with open(path, "rb") as f:
-                return mime, f.read()
+                b64 = base64.b64encode(f.read()).decode("utf-8")
+                return f"data:{mime};base64,{b64}"
     return None
 
 
-def play_sound_se(sound_name: str, se_seq: int):
-    """Data URIを壊さずに、DOMの属性だけ変えて頭から再生する"""
-    sound_data = load_sound_bytes(sound_name)
-    if not sound_data:
-        return
-    mime, raw_bytes = sound_data
-    b64 = base64.b64encode(raw_bytes).decode("utf-8")
-    html = (
-        f'<div data-se-seq="{se_seq}" style="display:none;">'
-        f'<audio id="se-{se_seq}" autoplay preload="auto">'
-        f'<source src="data:{mime};base64,{b64}" type="{mime}">'
-        f'</audio>'
-        f'</div>'
+def play_battle_audio_sequence(result_name: str, delay_sec: float, se_seq: int):
+    """開始音をすぐ鳴らし、delay_sec秒後に結果音を鳴らすJSを埋め込む"""
+    start_uri = load_sound_data_uri("start")
+    result_uri = load_sound_data_uri(result_name)
+    delay_ms = int(delay_sec * 1000)
+
+    start_js = f'"{start_uri}"' if start_uri else "null"
+    result_js = f'"{result_uri}"' if result_uri else "null"
+
+    components.html(
+        f"""
+        <!-- seq: {se_seq} -->
+        <script>
+        (function() {{
+            const startSrc = {start_js};
+            const resultSrc = {result_js};
+            if (startSrc) {{
+                const a1 = new Audio(startSrc);
+                a1.play().catch(e => console.log("start audio blocked:", e));
+            }}
+            if (resultSrc) {{
+                setTimeout(() => {{
+                    const a2 = new Audio(resultSrc);
+                    a2.play().catch(e => console.log("result audio blocked:", e));
+                }}, {delay_ms});
+            }}
+        }})();
+        </script>
+        """,
+        height=0,
+        width=0,
     )
-    st.markdown(html, unsafe_allow_html=True)
 
 
 def pick_cpu_with_win_rate(
@@ -359,8 +378,8 @@ if "battling" not in st.session_state:
     st.session_state.battling = False
 if "score" not in st.session_state:
     st.session_state.score = {"win": 0, "lose": 0, "draw": 0}
-if "pending_se" not in st.session_state:
-    st.session_state.pending_se = None
+if "pending_result" not in st.session_state:
+    st.session_state.pending_result = None
 if "se_seq" not in st.session_state:
     st.session_state.se_seq = 0
 
@@ -371,12 +390,16 @@ with h_col1:
 with h_col2:
     se_enabled = st.toggle("🔊 SE", value=True)
 
-# --- 効果音の再生（バトル開始時・結果確定時にそれぞれ1回再生） ---
-if st.session_state.pending_se:
+# --- 音声の予約再生（開始音は今すぐ、結果音は3秒後） ---
+if st.session_state.pending_result:
     if se_enabled:
         st.session_state.se_seq += 1
-        play_sound_se(st.session_state.pending_se, st.session_state.se_seq)
-    st.session_state.pending_se = None
+        play_battle_audio_sequence(
+            st.session_state.pending_result,
+            BATTLE_DELAY_SEC,
+            st.session_state.se_seq,
+        )
+    st.session_state.pending_result = None
 
 # --- スコアバー（常に横並び） ---
 sc = st.session_state.score
@@ -407,28 +430,22 @@ my_html = build_card_html(my_poke, "👤 自分", reveal_all=True, status=my_sta
 cpu_html = build_card_html(cpu_poke, "🤖 相手", reveal_all=show_result, status=cpu_status)
 st.markdown(f'<div class="battle-grid">{my_html}{cpu_html}</div>', unsafe_allow_html=True)
 
-# --- バトル中演出（開始音を3秒鳴らしてから結果へ移行） ---
+# --- バトル中演出（3秒待ってからスコア反映＆結果画面を表示） ---
 if st.session_state.battling:
     st.warning("⚔️ **バトル中…！**")
     time.sleep(BATTLE_DELAY_SEC)
 
     my_total = pokemon_db[st.session_state.my_id]["total_stats"]
-    st.session_state.cpu_id = pick_cpu_with_win_rate(
-        my_total, all_ids, pokemon_db, win_rate=0.6, draw_rate=0.2
-    )
-    st.session_state.battling = False
-    st.session_state.battled = True
-
     cpu_total = pokemon_db[st.session_state.cpu_id]["total_stats"]
     if my_total > cpu_total:
         st.session_state.score["win"] += 1
-        st.session_state.pending_se = "win"
     elif my_total < cpu_total:
         st.session_state.score["lose"] += 1
-        st.session_state.pending_se = "lose"
     else:
         st.session_state.score["draw"] += 1
-        st.session_state.pending_se = "draw"
+
+    st.session_state.battling = False
+    st.session_state.battled = True
     st.rerun()
 
 # --- 勝敗結果表示（目立つ大型バナー） ---
@@ -459,11 +476,22 @@ if show_result:
             unsafe_allow_html=True,
         )
 
-# --- バトルボタン ---
+# --- バトルボタン（押した瞬間に相手と勝敗を確定し、2つの音を予約） ---
 if st.button("⚔️ バトル開始！（相手ランダム）", type="primary", use_container_width=True):
+    my_total = pokemon_db[st.session_state.my_id]["total_stats"]
+    st.session_state.cpu_id = pick_cpu_with_win_rate(
+        my_total, all_ids, pokemon_db, win_rate=0.6, draw_rate=0.2
+    )
+    cpu_total = pokemon_db[st.session_state.cpu_id]["total_stats"]
+    if my_total > cpu_total:
+        st.session_state.pending_result = "win"
+    elif my_total < cpu_total:
+        st.session_state.pending_result = "lose"
+    else:
+        st.session_state.pending_result = "draw"
+
     st.session_state.battling = True
     st.session_state.battled = False
-    st.session_state.pending_se = "start"
     st.rerun()
 
 # --- 手持ち10匹の選択エリア（カラムのネストなし・小さなイラスト付き） ---
