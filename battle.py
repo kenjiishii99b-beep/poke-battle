@@ -250,7 +250,7 @@ def load_sound_bytes(sound_name: str) -> tuple[str, bytes] | None:
 
 
 def play_sound_se(sound_name: str, se_seq: int):
-    """同じ結果が連続しても毎回別ソースとして認識させ、頭から再生する"""
+    """Data URIを壊さずに、DOMの属性だけ変えて頭から再生する"""
     sound_data = load_sound_bytes(sound_name)
     if not sound_data:
         return
@@ -259,7 +259,7 @@ def play_sound_se(sound_name: str, se_seq: int):
     html = (
         f'<div data-se-seq="{se_seq}" style="display:none;">'
         f'<audio id="se-{se_seq}" autoplay preload="auto">'
-        f'<source src="data:{mime};base64,{b64}#t=0.{se_seq}" type="{mime}">'
+        f'<source src="data:{mime};base64,{b64}" type="{mime}">'
         f'</audio>'
         f'</div>'
     )
