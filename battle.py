@@ -274,6 +274,25 @@ st.markdown(
         margin-top: 4px;
         opacity: 0.95;
     }
+
+    /* エキスパンダー（「手持ち10匹を変える」など）を目立つボタン風にする */
+    div[data-testid="stExpander"] details {
+        border: 2px solid #6366f1 !important;
+        border-radius: 12px !important;
+        background: #ffffff !important;
+        box-shadow: 0 3px 10px rgba(99, 102, 241, 0.15) !important;
+        overflow: hidden !important;
+    }
+    div[data-testid="stExpander"] summary {
+        background: linear-gradient(90deg, #eef2ff 0%, #e0e7ff 100%) !important;
+        padding: 12px 14px !important;
+        font-weight: 800 !important;
+        color: #1e1b4b !important;
+        border-radius: 10px !important;
+    }
+    div[data-testid="stExpander"] summary:hover {
+        background: linear-gradient(90deg, #e0e7ff 0%, #c7d2fe 100%) !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
