@@ -85,9 +85,9 @@ st.markdown(
         80% { transform: translateX(2px) rotate(0.5deg); }
     }
     @keyframes cardReveal {
-        0% { transform: scale(0.7) rotateY(90deg); opacity: 0.2; }
-        70% { transform: scale(1.05) rotateY(-6deg); opacity: 1; }
-        100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+        0% { transform: scale(0.92); opacity: 0.7; }
+        70% { transform: scale(1.03); opacity: 1; }
+        100% { transform: scale(1); opacity: 1; }
     }
     @keyframes winGlow {
         0%, 100% { box-shadow: 0 0 10px rgba(245, 158, 11, 0.45), 0 4px 14px rgba(245, 158, 11, 0.3); }
@@ -105,10 +105,6 @@ st.markdown(
         0% { transform: scale(0.82); opacity: 0; }
         70% { transform: scale(1.04); opacity: 1; }
         100% { transform: scale(1); opacity: 1; }
-    }
-    @keyframes mysteryPulse {
-        0%, 100% { background: #e2e8f0; color: #64748b; }
-        50% { background: #cbd5e1; color: #334155; }
     }
 
     /* 対戦エリア（スマホでも常に横並び） */
@@ -140,7 +136,7 @@ st.markdown(
         animation: battleShakeRight 0.55s ease-in-out infinite;
     }
     .poke-card.revealed {
-        animation: cardReveal 0.45s ease-out;
+        animation: cardReveal 0.35s ease-out;
     }
     .poke-card.winner {
         border: 3px solid #f59e0b;
@@ -202,12 +198,9 @@ st.markdown(
         justify-content: center;
         background: #f0f2f6;
         border-radius: 12px;
-        font-size: 2.8rem;
-        color: #888;
+        font-size: 1.0rem;
+        color: #64748b;
         font-weight: bold;
-    }
-    .poke-mystery.active {
-        animation: mysteryPulse 0.8s ease-in-out infinite;
     }
     .poke-badge {
         display: inline-block;
@@ -374,12 +367,10 @@ def pick_cpu_with_win_rate(
 
 
 def build_card_html(
-    pokemon: dict | None,
+    pokemon: dict,
     title: str,
-    reveal_all: bool,
     status: str = "",
     extra_cls: str = "",
-    is_battling: bool = False,
 ) -> str:
     card_cls = "poke-card"
     crown_html = ""
@@ -393,21 +384,6 @@ def build_card_html(
     elif status == "draw":
         card_cls += " draw"
 
-    if not reveal_all or not pokemon:
-        mystery_cls = "poke-mystery active" if is_battling else "poke-mystery"
-        return (
-            f'<div class="{card_cls}">'
-            f'<div class="poke-role">{title} ｜ No.????</div>'
-            '<div class="poke-name">？？？</div>'
-            '<div><span class="poke-badge" style="background:#94a3b8;">？？？</span></div>'
-            f'<div class="{mystery_cls}">？</div>'
-            '<div class="poke-stat-box">'
-            '<div class="poke-stat-label">合計種族値</div>'
-            '<div class="poke-stat-val">？？？</div>'
-            '</div>'
-            '</div>'
-        )
-
     badges = "".join(
         f'<span class="poke-badge" style="background:{color};">{label}</span>'
         for label, color in pokemon["types"]
@@ -416,7 +392,7 @@ def build_card_html(
     if img_b64:
         img_html = f'<img class="poke-img" src="data:image/png;base64,{img_b64}" alt="{pokemon["name_ja"]}">'
     else:
-        img_html = '<div class="poke-mystery" style="font-size:0.8rem;">画像なし</div>'
+        img_html = '<div class="poke-mystery">画像なし</div>'
 
     return (
         f'<div class="{card_cls}">'
@@ -441,13 +417,16 @@ if not pokemon_db:
 
 all_ids = list(pokemon_db.keys())
 
-# --- セッション状態の初期化 ---
+# --- セッション状態の初期化（起動時から対戦相手をセット） ---
 if "hand_ids" not in st.session_state:
     st.session_state.hand_ids = random.sample(all_ids, min(10, len(all_ids)))
 if "my_id" not in st.session_state or st.session_state.my_id not in st.session_state.hand_ids:
     st.session_state.my_id = st.session_state.hand_ids[0]
-if "cpu_id" not in st.session_state:
-    st.session_state.cpu_id = None
+if "cpu_id" not in st.session_state or st.session_state.cpu_id not in pokemon_db:
+    my_total = pokemon_db[st.session_state.my_id]["total_stats"]
+    st.session_state.cpu_id = pick_cpu_with_win_rate(
+        my_total, all_ids, pokemon_db, win_rate=0.6, draw_rate=0.2
+    )
 if "battled" not in st.session_state:
     st.session_state.battled = False
 if "battling" not in st.session_state:
@@ -484,10 +463,10 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- 対戦カード（常に横並び・アニメーション＆勝敗ハイライト付き） ---
+# --- 対戦カード（常に両方表示・アニメーション＆勝敗ハイライト付き） ---
 my_poke = pokemon_db[st.session_state.my_id]
-cpu_poke = pokemon_db.get(st.session_state.cpu_id) if st.session_state.cpu_id else None
-show_result = st.session_state.battled and not st.session_state.battling and cpu_poke is not None
+cpu_poke = pokemon_db[st.session_state.cpu_id]
+show_result = st.session_state.battled and not st.session_state.battling
 
 my_status = ""
 cpu_status = ""
@@ -503,15 +482,8 @@ if show_result:
     else:
         my_status, cpu_status = "draw", "draw"
 
-my_html = build_card_html(my_poke, "👤 自分", reveal_all=True, status=my_status, extra_cls=my_extra)
-cpu_html = build_card_html(
-    cpu_poke,
-    "🤖 相手",
-    reveal_all=show_result,
-    status=cpu_status,
-    extra_cls=cpu_extra,
-    is_battling=st.session_state.battling,
-)
+my_html = build_card_html(my_poke, "👤 自分", status=my_status, extra_cls=my_extra)
+cpu_html = build_card_html(cpu_poke, "🤖 相手", status=cpu_status, extra_cls=cpu_extra)
 st.markdown(f'<div class="battle-grid">{my_html}{cpu_html}</div>', unsafe_allow_html=True)
 
 # --- バトル中演出（開始音を鳴らしてから結果へ移行） ---
@@ -522,14 +494,11 @@ if st.session_state.battling:
     )
     time.sleep(BATTLE_DELAY_SEC)
 
-    my_total = pokemon_db[st.session_state.my_id]["total_stats"]
-    st.session_state.cpu_id = pick_cpu_with_win_rate(
-        my_total, all_ids, pokemon_db, win_rate=0.6, draw_rate=0.2
-    )
+    my_total = my_poke["total_stats"]
+    cpu_total = cpu_poke["total_stats"]
     st.session_state.battling = False
     st.session_state.battled = True
 
-    cpu_total = pokemon_db[st.session_state.cpu_id]["total_stats"]
     if my_total > cpu_total:
         st.session_state.score["win"] += 1
         st.session_state.pending_se = "win"
@@ -569,19 +538,39 @@ if show_result:
             unsafe_allow_html=True,
         )
 
-# --- バトルボタン ---
-if st.button("⚔️ バトル開始！（相手ランダム）", type="primary", use_container_width=True):
-    st.session_state.battling = True
-    st.session_state.battled = False
-    st.session_state.pending_se = "start"
-    st.rerun()
+# --- バトルボタン & 相手チェンジ ---
+btn_col1, btn_col2 = st.columns([2.2, 1])
+with btn_col1:
+    if st.button("⚔️ バトル開始！", type="primary", use_container_width=True):
+        # すでに結果が出ている状態から再戦する場合は、新しい相手に入れ替えてバトル開始
+        if st.session_state.battled:
+            my_total = pokemon_db[st.session_state.my_id]["total_stats"]
+            st.session_state.cpu_id = pick_cpu_with_win_rate(
+                my_total, all_ids, pokemon_db, win_rate=0.6, draw_rate=0.2
+            )
+        st.session_state.battling = True
+        st.session_state.battled = False
+        st.session_state.pending_se = "start"
+        st.rerun()
+with btn_col2:
+    if st.button("🔄 別の相手", use_container_width=True):
+        my_total = pokemon_db[st.session_state.my_id]["total_stats"]
+        st.session_state.cpu_id = pick_cpu_with_win_rate(
+            my_total, all_ids, pokemon_db, win_rate=0.6, draw_rate=0.2
+        )
+        st.session_state.battled = False
+        st.session_state.battling = False
+        st.rerun()
 
 # --- 手持ち10匹の選択エリア（カラムのネストなし・小さなイラスト付き） ---
 with st.expander(f"🎮 手持ち10匹を変える（現在: {my_poke['name_ja']}）", expanded=False):
     if st.button("🔄 10匹を引き直す", use_container_width=True):
         st.session_state.hand_ids = random.sample(all_ids, min(10, len(all_ids)))
         st.session_state.my_id = st.session_state.hand_ids[0]
-        st.session_state.cpu_id = None
+        my_total = pokemon_db[st.session_state.my_id]["total_stats"]
+        st.session_state.cpu_id = pick_cpu_with_win_rate(
+            my_total, all_ids, pokemon_db, win_rate=0.6, draw_rate=0.2
+        )
         st.session_state.battled = False
         st.rerun()
 
@@ -608,7 +597,10 @@ with st.expander(f"🎮 手持ち10匹を変える（現在: {my_poke['name_ja']
                         use_container_width=True,
                     ):
                         st.session_state.my_id = pid
-                        st.session_state.cpu_id = None
+                        my_total = pokemon_db[pid]["total_stats"]
+                        st.session_state.cpu_id = pick_cpu_with_win_rate(
+                            my_total, all_ids, pokemon_db, win_rate=0.6, draw_rate=0.2
+                        )
                         st.session_state.battled = False
                         st.rerun()
 
