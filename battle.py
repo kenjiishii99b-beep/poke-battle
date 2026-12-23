@@ -17,7 +17,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# スマホで1画面に収めやすくするCSS ＋ 勝敗演出CSS
+# スマホで1画面に収めやすくするCSS ＋ リッチなバトル演出CSS
 st.markdown(
     """
     <style>
@@ -40,79 +40,148 @@ st.markdown(
         margin: 0 !important;
         padding: 0 !important;
     }
+
     /* スコアバー（常に横並び） */
     .score-bar {
         display: flex;
         justify-content: space-between;
         gap: 6px;
-        margin-bottom: 8px;
+        margin-bottom: 10px;
     }
     .score-box {
         flex: 1;
-        background: #f0f2f6;
+        background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+        border: 1px solid #e2e8f0;
         border-radius: 10px;
         padding: 6px 4px;
         text-align: center;
+        box-shadow: 0 2px 4px rgba(15, 23, 42, 0.05);
     }
     .score-label {
         font-size: 0.7rem;
-        color: #555;
+        color: #64748b;
         font-weight: bold;
     }
     .score-val {
-        font-size: 1.2rem;
-        font-weight: bold;
-        color: #111;
+        font-size: 1.25rem;
+        font-weight: 900;
+        color: #0f172a;
         line-height: 1.2;
     }
+
+    /* アニメーション定義 */
+    @keyframes battleShakeLeft {
+        0%, 100% { transform: translateX(0) rotate(0deg); }
+        20% { transform: translateX(6px) rotate(1.5deg); }
+        40% { transform: translateX(-4px) rotate(-1deg); }
+        60% { transform: translateX(5px) rotate(1deg); }
+        80% { transform: translateX(-2px) rotate(-0.5deg); }
+    }
+    @keyframes battleShakeRight {
+        0%, 100% { transform: translateX(0) rotate(0deg); }
+        20% { transform: translateX(-6px) rotate(-1.5deg); }
+        40% { transform: translateX(4px) rotate(1deg); }
+        60% { transform: translateX(-5px) rotate(-1deg); }
+        80% { transform: translateX(2px) rotate(0.5deg); }
+    }
+    @keyframes cardReveal {
+        0% { transform: scale(0.7) rotateY(90deg); opacity: 0.2; }
+        70% { transform: scale(1.05) rotateY(-6deg); opacity: 1; }
+        100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+    }
+    @keyframes winGlow {
+        0%, 100% { box-shadow: 0 0 10px rgba(245, 158, 11, 0.45), 0 4px 14px rgba(245, 158, 11, 0.3); }
+        50% { box-shadow: 0 0 22px rgba(245, 158, 11, 0.85), 0 6px 20px rgba(239, 68, 68, 0.35); }
+    }
+    @keyframes crownBounce {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-3px); }
+    }
+    @keyframes pulseBanner {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.02); }
+    }
+    @keyframes popIn {
+        0% { transform: scale(0.82); opacity: 0; }
+        70% { transform: scale(1.04); opacity: 1; }
+        100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes mysteryPulse {
+        0%, 100% { background: #e2e8f0; color: #64748b; }
+        50% { background: #cbd5e1; color: #334155; }
+    }
+
     /* 対戦エリア（スマホでも常に横並び） */
     .battle-grid {
         display: flex;
         gap: 8px;
         margin-top: 8px;
-        margin-bottom: 10px;
+        margin-bottom: 12px;
+        perspective: 800px;
     }
     .poke-card {
         flex: 1;
         min-width: 0;
         background: #ffffff;
         border: 2px solid #dfe3e8;
-        border-radius: 12px;
-        padding: 8px 6px;
+        border-radius: 14px;
+        padding: 10px 6px;
         text-align: center;
         position: relative;
-        transition: all 0.2s ease;
+        transition: all 0.25s ease;
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.06);
+    }
+    .poke-card.battling-left {
+        border: 2px solid #ef4444;
+        animation: battleShakeLeft 0.55s ease-in-out infinite;
+    }
+    .poke-card.battling-right {
+        border: 2px solid #3b82f6;
+        animation: battleShakeRight 0.55s ease-in-out infinite;
+    }
+    .poke-card.revealed {
+        animation: cardReveal 0.45s ease-out;
     }
     .poke-card.winner {
         border: 3px solid #f59e0b;
-        background: #fffbeb;
-        box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+        background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+        animation: winGlow 1.6s ease-in-out infinite;
     }
     .poke-card.loser {
-        opacity: 0.72;
+        opacity: 0.65;
+        transform: scale(0.96);
+        filter: grayscale(25%);
+    }
+    .poke-card.draw {
+        border: 3px solid #3b82f6;
+        background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
     }
     .win-crown {
         display: inline-block;
-        background: #f59e0b;
+        background: linear-gradient(90deg, #f59e0b, #ef4444);
         color: #fff;
-        font-size: 0.7rem;
+        font-size: 0.72rem;
         font-weight: 900;
-        padding: 1px 8px;
+        padding: 2px 10px;
         border-radius: 999px;
-        margin-bottom: 3px;
+        margin-bottom: 4px;
+        animation: crownBounce 1s ease-in-out infinite;
+        box-shadow: 0 2px 6px rgba(245, 158, 11, 0.4);
     }
     .poke-role {
         font-size: 0.7rem;
-        color: #666;
+        color: #64748b;
         margin-bottom: 2px;
+        font-weight: 600;
     }
     .poke-name {
         font-size: 1.0rem;
-        font-weight: bold;
+        font-weight: 900;
         margin: 2px 0 4px 0;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        color: #0f172a;
     }
     .poke-img {
         width: 100%;
@@ -121,6 +190,7 @@ st.markdown(
         object-fit: contain;
         margin: 4px auto;
         display: block;
+        filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.14));
     }
     .poke-mystery {
         width: 100%;
@@ -136,62 +206,77 @@ st.markdown(
         color: #888;
         font-weight: bold;
     }
+    .poke-mystery.active {
+        animation: mysteryPulse 0.8s ease-in-out infinite;
+    }
     .poke-badge {
         display: inline-block;
         color: #fff;
-        padding: 1px 7px;
-        border-radius: 10px;
+        padding: 1px 8px;
+        border-radius: 999px;
         font-size: 0.68rem;
         font-weight: bold;
         margin: 0 2px;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.12);
     }
     .poke-stat-box {
         margin-top: 6px;
         padding-top: 6px;
-        border-top: 1px solid #eee;
+        border-top: 1px dashed #cbd5e1;
     }
     .poke-stat-label {
         font-size: 0.68rem;
-        color: #666;
+        color: #64748b;
+        font-weight: 600;
     }
     .poke-stat-val {
-        font-size: 1.25rem;
-        font-weight: bold;
-        color: #111;
+        font-size: 1.3rem;
+        font-weight: 900;
+        color: #0f172a;
     }
-    /* 勝敗結果バナー（大きく目立つデザイン） */
-    @keyframes popIn {
-        0% { transform: scale(0.85); opacity: 0; }
-        70% { transform: scale(1.03); opacity: 1; }
-        100% { transform: scale(1); opacity: 1; }
-    }
-    .result-banner {
+
+    /* バトル中バナー */
+    .battling-banner {
         border-radius: 14px;
         padding: 12px 10px;
         text-align: center;
+        background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+        color: #1e293b;
+        font-weight: 900;
+        font-size: 1.15rem;
+        margin-bottom: 10px;
+        animation: pulseBanner 0.7s ease-in-out infinite;
+        box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+    }
+
+    /* 勝敗結果バナー（大きく目立つデザイン） */
+    .result-banner {
+        border-radius: 14px;
+        padding: 14px 10px;
+        text-align: center;
         color: #ffffff;
         margin-bottom: 10px;
-        animation: popIn 0.3s ease-out;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+        animation: popIn 0.35s ease-out;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
     }
     .result-win {
         background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
     }
     .result-lose {
-        background: linear-gradient(135deg, #475569 0%, #1e293b 100%);
+        background: linear-gradient(135deg, #475569 0%, #0f172a 100%);
     }
     .result-draw {
-        background: linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%);
+        background: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
     }
     .result-title {
-        font-size: 1.55rem;
+        font-size: 1.6rem;
         font-weight: 900;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.06em;
         line-height: 1.2;
-        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+        text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
     }
     .result-sub {
-        font-size: 0.9rem;
+        font-size: 0.92rem;
         font-weight: bold;
         margin-top: 4px;
         opacity: 0.95;
@@ -288,22 +373,34 @@ def pick_cpu_with_win_rate(
     return random.choice(all_ids)
 
 
-def build_card_html(pokemon: dict | None, title: str, reveal_all: bool, status: str = "") -> str:
+def build_card_html(
+    pokemon: dict | None,
+    title: str,
+    reveal_all: bool,
+    status: str = "",
+    extra_cls: str = "",
+    is_battling: bool = False,
+) -> str:
     card_cls = "poke-card"
     crown_html = ""
+    if extra_cls:
+        card_cls += f" {extra_cls}"
     if status == "win":
         card_cls += " winner"
         crown_html = '<div class="win-crown">👑 WIN</div>'
     elif status == "lose":
         card_cls += " loser"
+    elif status == "draw":
+        card_cls += " draw"
 
     if not reveal_all or not pokemon:
+        mystery_cls = "poke-mystery active" if is_battling else "poke-mystery"
         return (
             f'<div class="{card_cls}">'
             f'<div class="poke-role">{title} ｜ No.????</div>'
             '<div class="poke-name">？？？</div>'
-            '<div><span class="poke-badge" style="background:#999;">？？？</span></div>'
-            '<div class="poke-mystery">？</div>'
+            '<div><span class="poke-badge" style="background:#94a3b8;">？？？</span></div>'
+            f'<div class="{mystery_cls}">？</div>'
             '<div class="poke-stat-box">'
             '<div class="poke-stat-label">合計種族値</div>'
             '<div class="poke-stat-val">？？？</div>'
@@ -387,27 +484,42 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- 対戦カード（常に横並び・勝者ハイライト付き） ---
+# --- 対戦カード（常に横並び・アニメーション＆勝敗ハイライト付き） ---
 my_poke = pokemon_db[st.session_state.my_id]
 cpu_poke = pokemon_db.get(st.session_state.cpu_id) if st.session_state.cpu_id else None
 show_result = st.session_state.battled and not st.session_state.battling and cpu_poke is not None
 
 my_status = ""
 cpu_status = ""
+my_extra = "battling-left" if st.session_state.battling else ""
+cpu_extra = "battling-right" if st.session_state.battling else ("revealed" if show_result else "")
+
 if show_result:
     diff = my_poke["total_stats"] - cpu_poke["total_stats"]
     if diff > 0:
         my_status, cpu_status = "win", "lose"
     elif diff < 0:
         my_status, cpu_status = "lose", "win"
+    else:
+        my_status, cpu_status = "draw", "draw"
 
-my_html = build_card_html(my_poke, "👤 自分", reveal_all=True, status=my_status)
-cpu_html = build_card_html(cpu_poke, "🤖 相手", reveal_all=show_result, status=cpu_status)
+my_html = build_card_html(my_poke, "👤 自分", reveal_all=True, status=my_status, extra_cls=my_extra)
+cpu_html = build_card_html(
+    cpu_poke,
+    "🤖 相手",
+    reveal_all=show_result,
+    status=cpu_status,
+    extra_cls=cpu_extra,
+    is_battling=st.session_state.battling,
+)
 st.markdown(f'<div class="battle-grid">{my_html}{cpu_html}</div>', unsafe_allow_html=True)
 
 # --- バトル中演出（開始音を鳴らしてから結果へ移行） ---
 if st.session_state.battling:
-    st.warning("⚔️ **バトル中…！**")
+    st.markdown(
+        '<div class="battling-banner">⚔️ バトル中…！ 勝負の行方は…！？</div>',
+        unsafe_allow_html=True,
+    )
     time.sleep(BATTLE_DELAY_SEC)
 
     my_total = pokemon_db[st.session_state.my_id]["total_stats"]
