@@ -390,6 +390,7 @@ def build_card_html(
     title: str,
     status: str = "",
     extra_cls: str = "",
+    hide_stat: bool = False,
 ) -> str:
     card_cls = "poke-card"
     crown_html = ""
@@ -413,6 +414,8 @@ def build_card_html(
     else:
         img_html = '<div class="poke-mystery">画像なし</div>'
 
+    stat_display = "？" if hide_stat else str(pokemon["total_stats"])
+
     return (
         f'<div class="{card_cls}">'
         f'{crown_html}'
@@ -422,7 +425,7 @@ def build_card_html(
         f'{img_html}'
         '<div class="poke-stat-box">'
         '<div class="poke-stat-label">合計種族値</div>'
-        f'<div class="poke-stat-val">{pokemon["total_stats"]}</div>'
+        f'<div class="poke-stat-val">{stat_display}</div>'
         '</div>'
         '</div>'
     )
@@ -482,7 +485,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- 対戦カード（常に両方表示・アニメーション＆勝敗ハイライト付き） ---
+# --- 対戦カード（常に両方表示・相手の合計種族値は結果発表まで「？」） ---
 my_poke = pokemon_db[st.session_state.my_id]
 cpu_poke = pokemon_db[st.session_state.cpu_id]
 show_result = st.session_state.battled and not st.session_state.battling
@@ -502,7 +505,13 @@ if show_result:
         my_status, cpu_status = "draw", "draw"
 
 my_html = build_card_html(my_poke, "👤 自分", status=my_status, extra_cls=my_extra)
-cpu_html = build_card_html(cpu_poke, "🤖 相手", status=cpu_status, extra_cls=cpu_extra)
+cpu_html = build_card_html(
+    cpu_poke,
+    "🤖 相手",
+    status=cpu_status,
+    extra_cls=cpu_extra,
+    hide_stat=not show_result,
+)
 st.markdown(f'<div class="battle-grid">{my_html}{cpu_html}</div>', unsafe_allow_html=True)
 
 # --- バトル中演出（開始音を鳴らしてから結果へ移行） ---
