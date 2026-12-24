@@ -112,7 +112,7 @@ st.markdown(
         font-size: 1.2rem;
         font-weight: 800;
     }
-    /* 2つの操作ボタンをスマホでもはみ出さず横並び＋正方形にする */
+    /* 2つの操作ボタンをスマホでもはみ出さず横並び＋少しコンパクトな高さにする */
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) {
         display: flex !important;
         flex-direction: row !important;
@@ -121,6 +121,7 @@ st.markdown(
         width: 100% !important;
         max-width: 100% !important;
         box-sizing: border-box !important;
+        margin-bottom: 12px !important;
     }
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) > div[data-testid="column"],
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) > div[data-testid="stColumn"] {
@@ -131,9 +132,7 @@ st.markdown(
     }
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) button {
         width: 100% !important;
-        aspect-ratio: 1 / 1 !important;
-        max-height: 140px !important;
-        height: auto !important;
+        height: 112px !important;
         padding: 8px 4px !important;
         font-size: 1.05rem !important;
         font-weight: 800 !important;
@@ -164,7 +163,7 @@ st.markdown(
             height: 190px !important;
         }
         div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) button {
-            max-height: 120px !important;
+            height: 96px !important;
             font-size: 1.0rem !important;
         }
     }
@@ -229,6 +228,8 @@ all_ids = list(pokemon_db.keys())
 legendary_ids = [pid for pid in all_ids if pokemon_db[pid]["id"] in LEGENDARY_IDS]
 
 # --- セッション状態の初期化 ---
+if "quiz_se_enabled" not in st.session_state:
+    st.session_state.quiz_se_enabled = True
 if "quiz_legendary_only" not in st.session_state:
     st.session_state.quiz_legendary_only = False
 if "quiz_show_answer" not in st.session_state:
@@ -243,29 +244,14 @@ pool = legendary_ids if (st.session_state.quiz_legendary_only and legendary_ids)
 if "quiz_id" not in st.session_state or st.session_state.quiz_id not in pool:
     st.session_state.quiz_id = random.choice(pool)
 
-# --- タイトル & 効果音トグル ---
-h_col1, h_col2 = st.columns([3, 1.2], vertical_alignment="center")
-with h_col1:
-    st.title("❓ ポケモン名前当てクイズ")
-with h_col2:
-    se_enabled = st.toggle("🔊 SE", value=True)
-
 # --- 効果音の再生（「答えを見る」を押した直後に1回再生） ---
 if st.session_state.quiz_pending_se:
-    if se_enabled:
+    if st.session_state.quiz_se_enabled:
         st.session_state.quiz_se_seq += 1
         play_sound_se(st.session_state.quiz_pending_se, st.session_state.quiz_se_seq)
     st.session_state.quiz_pending_se = None
 
-# --- 伝説のみモード切り替え ---
-leg_toggle = st.toggle("✨ 伝説のみモード", value=st.session_state.quiz_legendary_only)
-if leg_toggle != st.session_state.quiz_legendary_only:
-    st.session_state.quiz_legendary_only = leg_toggle
-    new_pool = legendary_ids if (leg_toggle and legendary_ids) else all_ids
-    st.session_state.quiz_id = random.choice(new_pool)
-    st.session_state.quiz_show_answer = False
-    st.rerun()
-
+# --- クイズカード ---
 poke = pokemon_db[st.session_state.quiz_id]
 img_b64 = get_image_base64(poke["id"])
 badges = "".join(
@@ -298,6 +284,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# --- 操作ボタン（横並び・少しコンパクト） ---
 col1, col2 = st.columns(2)
 with col1:
     if st.button(
@@ -312,5 +299,24 @@ with col1:
 with col2:
     if st.button("🎲\n次のポケモン", use_container_width=True):
         st.session_state.quiz_id = random.choice(pool)
+        st.session_state.quiz_show_answer = False
+        st.rerun()
+
+# --- 一番下の設定トグル（SE / 伝説のみモード） ---
+t_col1, t_col2 = st.columns(2)
+with t_col1:
+    st.session_state.quiz_se_enabled = st.toggle(
+        "🔊 SE",
+        value=st.session_state.quiz_se_enabled,
+    )
+with t_col2:
+    leg_toggle = st.toggle(
+        "✨ 伝説のみモード",
+        value=st.session_state.quiz_legendary_only,
+    )
+    if leg_toggle != st.session_state.quiz_legendary_only:
+        st.session_state.quiz_legendary_only = leg_toggle
+        new_pool = legendary_ids if (leg_toggle and legendary_ids) else all_ids
+        st.session_state.quiz_id = random.choice(new_pool)
         st.session_state.quiz_show_answer = False
         st.rerun()
