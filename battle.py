@@ -10,6 +10,19 @@ IMAGE_DIR = "images"
 SOUND_DIR = "sounds"
 BATTLE_DELAY_SEC = 3.0  # バトル開始音が鳴ってから結果が出るまでの待ち時間（秒）
 
+# 伝説のポケモンの図鑑番号リスト（必要に応じて追加・調整可能）
+LEGENDARY_IDS = {
+    144, 145, 146, 150,  # 第1世代：三鳥・ミュウツー
+    243, 244, 245, 249, 250,  # 第2世代：三犬・ルギア・ホウオウ
+    377, 378, 379, 380, 381, 382, 383, 384,  # 第3世代
+    480, 481, 482, 483, 484, 485, 486, 487, 488,  # 第4世代
+    638, 639, 640, 641, 642, 643, 644, 645, 646,  # 第5世代
+    716, 717, 718,  # 第6世代
+    772, 773, 785, 786, 787, 788, 789, 790, 791, 792, 800,  # 第7世代
+    888, 889, 890, 891, 892, 894, 895, 896, 897, 898, 905,  # 第8世代
+    1001, 1002, 1003, 1004, 1007, 1008, 1014, 1015, 1016, 1017, 1024,  # 第9世代
+}
+
 st.set_page_config(
     page_title="ポケモン種族値バトル",
     page_icon="⚔️",
@@ -275,7 +288,7 @@ st.markdown(
         opacity: 0.95;
     }
 
-    /* エキスパンダー（「手持ち10匹を変える」など）を目立つボタン風にする */
+    /* エキスパンダー（「手持ち10匹を変える」）を目立つボタン風にする */
     div[data-testid="stExpander"] details {
         border: 2px solid #6366f1 !important;
         border-radius: 12px !important;
@@ -297,15 +310,6 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-
-STAT_LABELS = {
-    "hp": "HP",
-    "attack": "こうげき",
-    "defense": "ぼうぎょ",
-    "special-attack": "とくこう",
-    "special-defense": "とくぼう",
-    "speed": "すばやさ",
-}
 
 
 @st.cache_data
@@ -438,10 +442,16 @@ if not pokemon_db:
     st.stop()
 
 all_ids = list(pokemon_db.keys())
+legendary_ids = [pid for pid in all_ids if pokemon_db[pid]["id"] in LEGENDARY_IDS]
 
-# --- セッション状態の初期化（起動時から対戦相手をセット） ---
+# --- セッション状態の初期化 ---
+if "legendary_only" not in st.session_state:
+    st.session_state.legendary_only = False
+
+hand_pool = legendary_ids if (st.session_state.legendary_only and legendary_ids) else all_ids
+
 if "hand_ids" not in st.session_state:
-    st.session_state.hand_ids = random.sample(all_ids, min(10, len(all_ids)))
+    st.session_state.hand_ids = random.sample(hand_pool, min(10, len(hand_pool)))
 if "my_id" not in st.session_state or st.session_state.my_id not in st.session_state.hand_ids:
     st.session_state.my_id = st.session_state.hand_ids[0]
 if "cpu_id" not in st.session_state or st.session_state.cpu_id not in pokemon_db:
@@ -570,7 +580,6 @@ if show_result:
 btn_col1, btn_col2 = st.columns([2.2, 1])
 with btn_col1:
     if st.button("⚔️ バトル開始！", type="primary", use_container_width=True):
-        # すでに結果が出ている状態から再戦する場合は、新しい相手に入れ替えてバトル開始
         if st.session_state.battled:
             my_total = pokemon_db[st.session_state.my_id]["total_stats"]
             st.session_state.cpu_id = pick_cpu_with_win_rate(
@@ -590,10 +599,26 @@ with btn_col2:
         st.session_state.battling = False
         st.rerun()
 
-# --- 手持ち10匹の選択エリア（カラムのネストなし・小さなイラスト付き） ---
+# --- 手持ち10匹の選択エリア（伝説のみモード付き） ---
 with st.expander(f"🎮 手持ち10匹を変える（現在: {my_poke['name_ja']}）", expanded=False):
+    legendary_toggle = st.toggle(
+        "✨ 伝説のみモード（手持ち）",
+        value=st.session_state.legendary_only,
+    )
+    if legendary_toggle != st.session_state.legendary_only:
+        st.session_state.legendary_only = legendary_toggle
+        new_pool = legendary_ids if (legendary_toggle and legendary_ids) else all_ids
+        st.session_state.hand_ids = random.sample(new_pool, min(10, len(new_pool)))
+        st.session_state.my_id = st.session_state.hand_ids[0]
+        my_total = pokemon_db[st.session_state.my_id]["total_stats"]
+        st.session_state.cpu_id = pick_cpu_with_win_rate(
+            my_total, all_ids, pokemon_db, win_rate=0.6, draw_rate=0.2
+        )
+        st.session_state.battled = False
+        st.rerun()
+
     if st.button("🔄 10匹を引き直す", use_container_width=True):
-        st.session_state.hand_ids = random.sample(all_ids, min(10, len(all_ids)))
+        st.session_state.hand_ids = random.sample(hand_pool, min(10, len(hand_pool)))
         st.session_state.my_id = st.session_state.hand_ids[0]
         my_total = pokemon_db[st.session_state.my_id]["total_stats"]
         st.session_state.cpu_id = pick_cpu_with_win_rate(
@@ -631,13 +656,3 @@ with st.expander(f"🎮 手持ち10匹を変える（現在: {my_poke['name_ja']
                         )
                         st.session_state.battled = False
                         st.rerun()
-
-# --- 種族値の詳細 & リセット ---
-with st.expander("📊 詳しい種族値・リセット"):
-    for stat_key, stat_label in STAT_LABELS.items():
-        val = my_poke["stats"].get(stat_key, 0)
-        st.caption(f"自分 **{stat_label}**: {val}")
-        st.progress(min(val / 255, 1.0))
-    if st.button("戦績をリセット", use_container_width=True):
-        st.session_state.score = {"win": 0, "lose": 0, "draw": 0}
-        st.rerun()
