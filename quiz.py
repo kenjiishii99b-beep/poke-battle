@@ -111,25 +111,43 @@ st.markdown(
         font-size: 1.2rem;
         font-weight: 800;
     }
-    /* 2つの操作ボタンをスマホでも常に横並び＋正方形にする */
+    /* 2つの操作ボタンをスマホでも常に横並び＋画面幅に合う正方形にする */
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) {
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
-        gap: 12px !important;
+        gap: 10px !important;
     }
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) > div[data-testid="column"] {
         flex: 1 1 50% !important;
+        width: 50% !important;
         min-width: 0 !important;
     }
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) button {
+        width: 100% !important;
         aspect-ratio: 1 / 1 !important;
+        max-height: 150px !important;
         height: auto !important;
-        font-size: 1.15rem !important;
+        padding: 10px 6px !important;
+        font-size: 1.05rem !important;
         font-weight: 800 !important;
         border-radius: 16px !important;
-        white-space: normal !important;
-        line-height: 1.35 !important;
+        white-space: pre-line !important;
+        line-height: 1.4 !important;
+    }
+    @media (max-width: 480px) {
+        .quiz-card {
+            padding: 14px 10px !important;
+            margin-bottom: 10px !important;
+        }
+        .quiz-img {
+            max-width: 190px !important;
+            height: 190px !important;
+        }
+        div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) button {
+            max-height: 132px !important;
+            font-size: 1.0rem !important;
+        }
     }
     </style>
     """,
