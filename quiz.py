@@ -6,6 +6,8 @@ import streamlit as st
 
 DATA_FILE = "pokemon_data.json"
 IMAGE_DIR = "images"
+SOUND_DIR = "sounds"
+ANSWER_SOUND_NAME = "push"  # sounds/push.mp3 または push.wav を再生
 
 LEGENDARY_IDS = {
     144, 145, 146, 150,
@@ -39,7 +41,14 @@ st.markdown(
     h1 {
         font-size: 1.35rem !important;
         margin-bottom: 0.4rem !important;
-        text-align: center;
+        padding-top: 0 !important;
+    }
+    /* st.audio プレイヤーを非表示にする */
+    div[data-testid="stAudio"] {
+        display: none !important;
+        height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
     }
     .quiz-card {
         background: #ffffff;
@@ -125,6 +134,35 @@ def get_image_base64(poke_id: int) -> str | None:
         return base64.b64encode(f.read()).decode("utf-8")
 
 
+@st.cache_data
+def load_sound_bytes(sound_name: str) -> tuple[str, bytes] | None:
+    """soundsフォルダから mp3 または wav を読み込んで (mime_type, bytes) を返す"""
+    candidates = [
+        (os.path.join(SOUND_DIR, f"{sound_name}.mp3"), "audio/mpeg"),
+        (os.path.join(SOUND_DIR, f"{sound_name}.wav"), "audio/wav"),
+    ]
+    for path, mime in candidates:
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                return mime, f.read()
+    return None
+
+
+def play_sound_se(sound_name: str, se_seq: int):
+    """連続再生でも鳴るように毎回新しい枠で st.audio(autoplay=True) を出力する"""
+    sound_data = load_sound_bytes(sound_name)
+    if not sound_data:
+        return
+    mime, raw_bytes = sound_data
+    slot = st.empty()
+    with slot.container():
+        if se_seq % 2 == 0:
+            st.audio(raw_bytes, format=mime, autoplay=True)
+        else:
+            with st.container():
+                st.audio(raw_bytes, format=mime, autoplay=True)
+
+
 pokemon_db = load_local_data()
 if not pokemon_db:
     st.error(f"「{DATA_FILE}」が見つかりません。")
@@ -138,14 +176,31 @@ if "quiz_legendary_only" not in st.session_state:
     st.session_state.quiz_legendary_only = False
 if "quiz_show_answer" not in st.session_state:
     st.session_state.quiz_show_answer = False
+if "quiz_pending_se" not in st.session_state:
+    st.session_state.quiz_pending_se = None
+if "quiz_se_seq" not in st.session_state:
+    st.session_state.quiz_se_seq = 0
 
 pool = legendary_ids if (st.session_state.quiz_legendary_only and legendary_ids) else all_ids
 
 if "quiz_id" not in st.session_state or st.session_state.quiz_id not in pool:
     st.session_state.quiz_id = random.choice(pool)
 
-# --- タイトル & モード切り替え ---
-st.title("❓ ポケモン名前当てクイズ")
+# --- タイトル & 効果音トグル ---
+h_col1, h_col2 = st.columns([3, 1.2], vertical_alignment="center")
+with h_col1:
+    st.title("❓ ポケモン名前当てクイズ")
+with h_col2:
+    se_enabled = st.toggle("🔊 SE", value=True)
+
+# --- 効果音の再生（「答えを見る」を押した直後に1回再生） ---
+if st.session_state.quiz_pending_se:
+    if se_enabled:
+        st.session_state.quiz_se_seq += 1
+        play_sound_se(st.session_state.quiz_pending_se, st.session_state.quiz_se_seq)
+    st.session_state.quiz_pending_se = None
+
+# --- 伝説のみモード切り替え ---
 leg_toggle = st.toggle("✨ 伝説のみモード", value=st.session_state.quiz_legendary_only)
 if leg_toggle != st.session_state.quiz_legendary_only:
     st.session_state.quiz_legendary_only = leg_toggle
@@ -188,8 +243,14 @@ st.markdown(
 
 col1, col2 = st.columns(2)
 with col1:
-    if st.button("💡 答えを見る", type="primary", use_container_width=True, disabled=st.session_state.quiz_show_answer):
+    if st.button(
+        "💡 答えを見る",
+        type="primary",
+        use_container_width=True,
+        disabled=st.session_state.quiz_show_answer,
+    ):
         st.session_state.quiz_show_answer = True
+        st.session_state.quiz_pending_se = ANSWER_SOUND_NAME
         st.rerun()
 with col2:
     if st.button("🎲 次のポケモン", use_container_width=True):
