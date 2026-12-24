@@ -1,0 +1,198 @@
+import base64
+import json
+import os
+import random
+import streamlit as st
+
+DATA_FILE = "pokemon_data.json"
+IMAGE_DIR = "images"
+
+LEGENDARY_IDS = {
+    144, 145, 146, 150,
+    243, 244, 245, 249, 250,
+    377, 378, 379, 380, 381, 382, 383, 384,
+    480, 481, 482, 483, 484, 485, 486, 487, 488,
+    638, 639, 640, 641, 642, 643, 644, 645, 646,
+    716, 717, 718,
+    772, 773, 785, 786, 787, 788, 789, 790, 791, 792, 800,
+    888, 889, 890, 891, 892, 894, 895, 896, 897, 898, 905,
+    1001, 1002, 1003, 1004, 1007, 1008, 1014, 1015, 1016, 1017, 1024,
+}
+
+st.set_page_config(
+    page_title="ポケモン名前当てクイズ",
+    page_icon="❓",
+    layout="centered",
+    initial_sidebar_state="collapsed",
+)
+
+st.markdown(
+    """
+    <style>
+    .block-container {
+        padding-top: 1.0rem !important;
+        padding-bottom: 1.5rem !important;
+        padding-left: 0.7rem !important;
+        padding-right: 0.7rem !important;
+        max-width: 520px !important;
+    }
+    h1 {
+        font-size: 1.35rem !important;
+        margin-bottom: 0.4rem !important;
+        text-align: center;
+    }
+    .quiz-card {
+        background: #ffffff;
+        border: 2px solid #dfe3e8;
+        border-radius: 16px;
+        padding: 18px 12px;
+        text-align: center;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+        margin-bottom: 14px;
+    }
+    .quiz-no {
+        font-size: 0.85rem;
+        color: #64748b;
+        font-weight: bold;
+        margin-bottom: 6px;
+    }
+    .quiz-img {
+        width: 100%;
+        max-width: 220px;
+        height: 220px;
+        object-fit: contain;
+        margin: 8px auto;
+        display: block;
+        filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.14));
+    }
+    .poke-badge {
+        display: inline-block;
+        color: #fff;
+        padding: 2px 10px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: bold;
+        margin: 0 3px;
+    }
+    .answer-box {
+        margin-top: 12px;
+        padding: 12px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+        color: #ffffff;
+    }
+    .answer-name {
+        font-size: 1.8rem;
+        font-weight: 900;
+        line-height: 1.2;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+    .answer-sub {
+        font-size: 0.85rem;
+        font-weight: bold;
+        margin-top: 4px;
+        opacity: 0.95;
+    }
+    .hidden-box {
+        margin-top: 12px;
+        padding: 12px;
+        border-radius: 12px;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 1.2rem;
+        font-weight: 800;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+@st.cache_data
+def load_local_data():
+    if not os.path.exists(DATA_FILE):
+        return {}
+    with open(DATA_FILE, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@st.cache_data
+def get_image_base64(poke_id: int) -> str | None:
+    path = os.path.join(IMAGE_DIR, f"{poke_id}.png")
+    if not os.path.exists(path):
+        return None
+    with open(path, "rb") as f:
+        return base64.b64encode(f.read()).decode("utf-8")
+
+
+pokemon_db = load_local_data()
+if not pokemon_db:
+    st.error(f"「{DATA_FILE}」が見つかりません。")
+    st.stop()
+
+all_ids = list(pokemon_db.keys())
+legendary_ids = [pid for pid in all_ids if pokemon_db[pid]["id"] in LEGENDARY_IDS]
+
+# --- セッション状態の初期化 ---
+if "quiz_legendary_only" not in st.session_state:
+    st.session_state.quiz_legendary_only = False
+if "quiz_show_answer" not in st.session_state:
+    st.session_state.quiz_show_answer = False
+
+pool = legendary_ids if (st.session_state.quiz_legendary_only and legendary_ids) else all_ids
+
+if "quiz_id" not in st.session_state or st.session_state.quiz_id not in pool:
+    st.session_state.quiz_id = random.choice(pool)
+
+# --- タイトル & モード切り替え ---
+st.title("❓ ポケモン名前当てクイズ")
+leg_toggle = st.toggle("✨ 伝説のみモード", value=st.session_state.quiz_legendary_only)
+if leg_toggle != st.session_state.quiz_legendary_only:
+    st.session_state.quiz_legendary_only = leg_toggle
+    new_pool = legendary_ids if (leg_toggle and legendary_ids) else all_ids
+    st.session_state.quiz_id = random.choice(new_pool)
+    st.session_state.quiz_show_answer = False
+    st.rerun()
+
+poke = pokemon_db[st.session_state.quiz_id]
+img_b64 = get_image_base64(poke["id"])
+badges = "".join(
+    f'<span class="poke-badge" style="background:{color};">{label}</span>'
+    for label, color in poke["types"]
+)
+
+if img_b64:
+    img_html = f'<img class="quiz-img" src="data:image/png;base64,{img_b64}" alt="pokemon">'
+else:
+    img_html = '<div style="height:220px;display:flex;align-items:center;justify-content:center;">画像なし</div>'
+
+if st.session_state.quiz_show_answer:
+    answer_html = (
+        f'<div class="answer-box">'
+        f'<div class="answer-name">{poke["name_ja"]}</div>'
+        f'<div class="answer-sub">合計種族値：{poke["total_stats"]}</div>'
+        f'</div>'
+    )
+else:
+    answer_html = '<div class="hidden-box">このポケモンの名前は？</div>'
+
+st.markdown(
+    f'<div class="quiz-card">'
+    f'<div class="quiz-no">図鑑 No.{poke["id"]:04d}</div>'
+    f'{img_html}'
+    f'<div>{badges}</div>'
+    f'{answer_html}'
+    f'</div>',
+    unsafe_allow_html=True,
+)
+
+col1, col2 = st.columns(2)
+with col1:
+    if st.button("💡 答えを見る", type="primary", use_container_width=True, disabled=st.session_state.quiz_show_answer):
+        st.session_state.quiz_show_answer = True
+        st.rerun()
+with col2:
+    if st.button("🎲 次のポケモン", use_container_width=True):
+        st.session_state.quiz_id = random.choice(pool)
+        st.session_state.quiz_show_answer = False
+        st.rerun()
