@@ -44,10 +44,19 @@ st.markdown(
         max-width: 520px !important;
         overflow-x: hidden !important;
     }
-    /* st.audio プレイヤーを非表示にする */
-    div[data-testid="stAudio"] {
-        display: none !important;
-        height: 0 !important;
+    /* st.audio プレイヤーを画面外に隠して非表示にする（自動再生は維持） */
+    div[data-testid="stAudio"],
+    div[data-testid="stElementContainer"]:has(div[data-testid="stAudio"]),
+    div[data-testid="stElementContainer"]:has(audio),
+    audio {
+        position: fixed !important;
+        top: -9999px !important;
+        left: -9999px !important;
+        width: 1px !important;
+        height: 1px !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        overflow: hidden !important;
         margin: 0 !important;
         padding: 0 !important;
     }
@@ -260,13 +269,6 @@ pool = legendary_ids if (st.session_state.quiz_legendary_only and legendary_ids)
 if "quiz_id" not in st.session_state or st.session_state.quiz_id not in pool:
     st.session_state.quiz_id = random.choice(pool)
 
-# --- 効果音の再生（「答えを見る」を押した直後に1回再生） ---
-if st.session_state.quiz_pending_se:
-    if st.session_state.quiz_se_enabled:
-        st.session_state.quiz_se_seq += 1
-        play_sound_se(st.session_state.quiz_pending_se, st.session_state.quiz_se_seq)
-    st.session_state.quiz_pending_se = None
-
 # --- クイズカード ---
 poke = pokemon_db[st.session_state.quiz_id]
 img_b64 = get_image_base64(poke["id"])
@@ -336,3 +338,10 @@ with t_col2:
         st.session_state.quiz_id = random.choice(new_pool)
         st.session_state.quiz_show_answer = False
         st.rerun()
+
+# --- 効果音の再生（一番下で画面外に隠して再生） ---
+if st.session_state.quiz_pending_se:
+    if st.session_state.quiz_se_enabled:
+        st.session_state.quiz_se_seq += 1
+        play_sound_se(st.session_state.quiz_pending_se, st.session_state.quiz_se_seq)
+    st.session_state.quiz_pending_se = None
