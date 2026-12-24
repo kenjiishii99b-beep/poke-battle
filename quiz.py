@@ -31,18 +31,18 @@ st.set_page_config(
 st.markdown(
     """
     <style>
+    /* 上部のStreamlitヘッダー余白をなるべく詰める */
+    header[data-testid="stHeader"] {
+        height: 2.2rem !important;
+        background: transparent !important;
+    }
     .block-container {
-        padding-top: 1.0rem !important;
-        padding-bottom: 1.5rem !important;
-        padding-left: 0.7rem !important;
-        padding-right: 0.7rem !important;
+        padding-top: 2.0rem !important;
+        padding-bottom: 4.5rem !important;
+        padding-left: 0.65rem !important;
+        padding-right: 0.65rem !important;
         max-width: 520px !important;
         overflow-x: hidden !important;
-    }
-    h1 {
-        font-size: 1.35rem !important;
-        margin-bottom: 0.4rem !important;
-        padding-top: 0 !important;
     }
     /* st.audio プレイヤーを非表示にする */
     div[data-testid="stAudio"] {
@@ -54,74 +54,74 @@ st.markdown(
     .quiz-card {
         background: #ffffff;
         border: 2px solid #dfe3e8;
-        border-radius: 16px;
-        padding: 18px 12px;
+        border-radius: 14px;
+        padding: 12px 10px;
         text-align: center;
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
-        margin-bottom: 14px;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+        margin-bottom: 10px;
     }
     .quiz-no {
-        font-size: 0.85rem;
+        font-size: 0.8rem;
         color: #64748b;
         font-weight: bold;
-        margin-bottom: 6px;
+        margin-bottom: 2px;
     }
     .quiz-img {
         width: 100%;
-        max-width: 220px;
-        height: 220px;
+        max-width: 200px;
+        height: 200px;
         object-fit: contain;
-        margin: 8px auto;
+        margin: 4px auto;
         display: block;
-        filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.14));
+        filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.14));
     }
     .poke-badge {
         display: inline-block;
         color: #fff;
-        padding: 2px 10px;
+        padding: 1px 9px;
         border-radius: 999px;
-        font-size: 0.78rem;
+        font-size: 0.74rem;
         font-weight: bold;
         margin: 0 3px;
     }
     .answer-box {
-        margin-top: 12px;
-        padding: 12px;
-        border-radius: 12px;
+        margin-top: 8px;
+        padding: 8px 10px;
+        border-radius: 10px;
         background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
         color: #ffffff;
     }
     .answer-name {
-        font-size: 1.8rem;
+        font-size: 1.55rem;
         font-weight: 900;
-        line-height: 1.2;
+        line-height: 1.15;
         text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
     }
     .answer-sub {
-        font-size: 0.85rem;
+        font-size: 0.78rem;
         font-weight: bold;
-        margin-top: 4px;
+        margin-top: 2px;
         opacity: 0.95;
     }
     .hidden-box {
-        margin-top: 12px;
-        padding: 12px;
-        border-radius: 12px;
+        margin-top: 8px;
+        padding: 14px 10px;
+        border-radius: 10px;
         background: #f1f5f9;
         color: #475569;
-        font-size: 1.2rem;
+        font-size: 1.05rem;
         font-weight: 800;
     }
-    /* 2つの操作ボタンをスマホでもはみ出さず横並び＋少しコンパクトな高さにする */
+    /* 2つの操作ボタンをスマホでもはみ出さず横並び＋コンパクトな高さにする */
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) {
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
-        gap: 10px !important;
+        gap: 8px !important;
         width: 100% !important;
         max-width: 100% !important;
         box-sizing: border-box !important;
-        margin-bottom: 12px !important;
+        margin-bottom: 8px !important;
     }
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) > div[data-testid="column"],
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) > div[data-testid="stColumn"] {
@@ -132,13 +132,13 @@ st.markdown(
     }
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) button {
         width: 100% !important;
-        height: 112px !important;
-        padding: 8px 4px !important;
-        font-size: 1.05rem !important;
+        height: 92px !important;
+        padding: 6px 4px !important;
+        font-size: 1.0rem !important;
         font-weight: 800 !important;
-        border-radius: 16px !important;
+        border-radius: 14px !important;
         white-space: pre-line !important;
-        line-height: 1.4 !important;
+        line-height: 1.3 !important;
         box-sizing: border-box !important;
     }
     /* 答えを押した後（「答えを見る」がdisabled時）、「次のポケモン」ボタンを青系にする */
@@ -153,18 +153,34 @@ st.markdown(
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]:disabled) > div[data-testid="stColumn"]:nth-child(2) button p {
         color: #ffffff !important;
     }
+    /* スマホ画面向けに全体を1画面へ収める調整 */
     @media (max-width: 480px) {
+        .block-container {
+            padding-top: 1.6rem !important;
+            padding-bottom: 4.5rem !important;
+        }
         .quiz-card {
-            padding: 14px 10px !important;
-            margin-bottom: 10px !important;
+            padding: 10px 8px !important;
+            margin-bottom: 8px !important;
         }
         .quiz-img {
-            max-width: 190px !important;
-            height: 190px !important;
+            max-width: 150px !important;
+            height: 150px !important;
+            margin: 2px auto !important;
+        }
+        .answer-box {
+            padding: 7px 8px !important;
+        }
+        .answer-name {
+            font-size: 1.4rem !important;
+        }
+        .hidden-box {
+            padding: 12px 8px !important;
+            font-size: 1.0rem !important;
         }
         div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) button {
-            height: 96px !important;
-            font-size: 1.0rem !important;
+            height: 72px !important;
+            font-size: 0.95rem !important;
         }
     }
     </style>
@@ -262,7 +278,7 @@ badges = "".join(
 if img_b64:
     img_html = f'<img class="quiz-img" src="data:image/png;base64,{img_b64}" alt="pokemon">'
 else:
-    img_html = '<div style="height:220px;display:flex;align-items:center;justify-content:center;">画像なし</div>'
+    img_html = '<div style="height:150px;display:flex;align-items:center;justify-content:center;">画像なし</div>'
 
 if st.session_state.quiz_show_answer:
     answer_html = (
@@ -284,7 +300,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- 操作ボタン（横並び・少しコンパクト） ---
+# --- 操作ボタン（横並び・スマホで1画面に収まる高さ） ---
 col1, col2 = st.columns(2)
 with col1:
     if st.button(
