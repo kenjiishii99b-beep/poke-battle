@@ -111,6 +111,26 @@ st.markdown(
         font-size: 1.2rem;
         font-weight: 800;
     }
+    /* 2つの操作ボタンをスマホでも常に横並び＋正方形にする */
+    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        gap: 12px !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) > div[data-testid="column"] {
+        flex: 1 1 50% !important;
+        min-width: 0 !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) button {
+        aspect-ratio: 1 / 1 !important;
+        height: auto !important;
+        font-size: 1.15rem !important;
+        font-weight: 800 !important;
+        border-radius: 16px !important;
+        white-space: normal !important;
+        line-height: 1.35 !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -244,7 +264,7 @@ st.markdown(
 col1, col2 = st.columns(2)
 with col1:
     if st.button(
-        "💡 答えを見る",
+        "💡\n答えを見る",
         type="primary",
         use_container_width=True,
         disabled=st.session_state.quiz_show_answer,
@@ -253,7 +273,7 @@ with col1:
         st.session_state.quiz_pending_se = ANSWER_SOUND_NAME
         st.rerun()
 with col2:
-    if st.button("🎲 次のポケモン", use_container_width=True):
+    if st.button("🎲\n次のポケモン", use_container_width=True):
         st.session_state.quiz_id = random.choice(pool)
         st.session_state.quiz_show_answer = False
         st.rerun()
