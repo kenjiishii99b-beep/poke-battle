@@ -37,6 +37,7 @@ st.markdown(
         padding-left: 0.7rem !important;
         padding-right: 0.7rem !important;
         max-width: 520px !important;
+        overflow-x: hidden !important;
     }
     h1 {
         font-size: 1.35rem !important;
@@ -111,29 +112,35 @@ st.markdown(
         font-size: 1.2rem;
         font-weight: 800;
     }
-    /* 2つの操作ボタンをスマホでも常に横並び＋画面幅に合う正方形にする */
+    /* 2つの操作ボタンをスマホでもはみ出さず横並び＋正方形にする */
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) {
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
         gap: 10px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) > div[data-testid="column"] {
-        flex: 1 1 50% !important;
-        width: 50% !important;
+    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) > div[data-testid="column"],
+    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) > div[data-testid="stColumn"] {
+        flex: 1 1 0% !important;
+        width: 0% !important;
         min-width: 0 !important;
+        box-sizing: border-box !important;
     }
     div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) button {
         width: 100% !important;
         aspect-ratio: 1 / 1 !important;
-        max-height: 150px !important;
+        max-height: 140px !important;
         height: auto !important;
-        padding: 10px 6px !important;
+        padding: 8px 4px !important;
         font-size: 1.05rem !important;
         font-weight: 800 !important;
         border-radius: 16px !important;
         white-space: pre-line !important;
         line-height: 1.4 !important;
+        box-sizing: border-box !important;
     }
     @media (max-width: 480px) {
         .quiz-card {
@@ -145,7 +152,7 @@ st.markdown(
             height: 190px !important;
         }
         div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]) button {
-            max-height: 132px !important;
+            max-height: 120px !important;
             font-size: 1.0rem !important;
         }
     }
