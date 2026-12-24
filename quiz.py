@@ -142,6 +142,18 @@ st.markdown(
         line-height: 1.4 !important;
         box-sizing: border-box !important;
     }
+    /* 答えを押した後（「答えを見る」がdisabled時）、「次のポケモン」ボタンを青系にする */
+    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]:disabled) > div[data-testid="column"]:nth-child(2) button,
+    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]:disabled) > div[data-testid="stColumn"]:nth-child(2) button {
+        background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%) !important;
+        color: #ffffff !important;
+        border: 2px solid #1d4ed8 !important;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35) !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]:disabled) > div[data-testid="column"]:nth-child(2) button p,
+    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]:disabled) > div[data-testid="stColumn"]:nth-child(2) button p {
+        color: #ffffff !important;
+    }
     @media (max-width: 480px) {
         .quiz-card {
             padding: 14px 10px !important;
